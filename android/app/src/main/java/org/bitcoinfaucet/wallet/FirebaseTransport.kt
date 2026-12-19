@@ -6,13 +6,10 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicBoolean
 
-/** Firebase transport for authenticated BTCN testnet participation claim delivery. */
+/** Firebase transport for BTCN, isolated under the /btcn namespace. */
 object FirebaseTransport {
     private const val APP_NAME = "btcn"
-    private val initializing = AtomicBoolean(false)
-    @Volatile private var ready = false
 
     @Synchronized
     private fun firebaseApp(context: Context): FirebaseApp? {
@@ -49,7 +46,7 @@ object FirebaseTransport {
                 }
                 val epoch = claim.optLong("epoch", -1L)
                 val sequence = claim.optLong("sequence", -1L)
-                if (epoch < 0L || sequence < 0L) {
+                if (epoch < 0L || sequence < 1L) {
                     callback(false, "Claim epoch or sequence is invalid")
                 } else {
                     val payload = hashMapOf<String, Any>(
@@ -64,9 +61,9 @@ object FirebaseTransport {
                         "verification_status" to "PENDING"
                     )
                     FirebaseDatabase.getInstance(app).reference
-                        .child("presenceClaims").child(uid).child(epoch.toString())
+                        .child("btcn").child("presenceClaims").child(uid).child(epoch.toString())
                         .setValue(payload)
-                        .addOnSuccessListener { callback(true, "Claim delivered to Firebase; awaiting BTCN verification") }
+                        .addOnSuccessListener { callback(true, "BTCN claim delivered; awaiting verification") }
                         .addOnFailureListener { error -> callback(false, error.message ?: "Firebase write failed") }
                 }
             } catch (error: Exception) {
