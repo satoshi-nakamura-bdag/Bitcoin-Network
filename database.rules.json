@@ -8,7 +8,7 @@
           "$epoch": {
             ".read": "auth != null && auth.uid === $uid",
             ".write": "auth != null && auth.uid === $uid && !data.exists()",
-            ".validate": "newData.hasChildren(['version', 'uid', 'epoch', 'sequence', 'identity_algorithm', 'public_key_der', 'signature', 'submitted_at_server', 'verification_status'])",
+            ".validate": "newData.hasChildren(['version', 'uid', 'epoch', 'sequence', 'identity_algorithm', 'public_key', 'signature', 'submitted_at_server', 'verification_status'])",
             "version": {
               ".validate": "newData.isNumber() && newData.val() === 1"
             },
@@ -22,13 +22,13 @@
               ".validate": "newData.isNumber() && newData.val() > 0"
             },
             "identity_algorithm": {
-              ".validate": "newData.val() === 'ECDSA-secp256r1-SHA256'"
+              ".validate": "newData.val() === 'ML-DSA-65'"
             },
             "public_key_der": {
               ".validate": "newData.isString() && newData.val().length <= 4096"
             },
             "signature": {
-              ".validate": "newData.isString() && newData.val().length <= 1024"
+              ".validate": "newData.isString() && newData.val().length === 4412"
             },
             "submitted_at_server": {
               ".validate": "newData.isNumber()"
