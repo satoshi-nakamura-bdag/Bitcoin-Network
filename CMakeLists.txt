@@ -12,6 +12,7 @@ add_library(btcF_core
     src/device.c
     src/device_entitlement.c
     src/amount.c
+    src/btcn_address.c
     src/block.c
     src/merkle.c
     src/crypto.c
@@ -64,6 +65,14 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(btcF_device_entitlement_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 add_test(NAME signed_device_entitlement COMMAND btcF_device_entitlement_tests)
+
+
+add_executable(btcn_address_tests tests/test_btcn_address.c)
+target_link_libraries(btcn_address_tests PRIVATE btcF_core)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(btcn_address_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME btcn_bech32m_address_invariants COMMAND btcn_address_tests)
 
 add_executable(btcF_amount_tests tests/test_amount.c)
 target_link_libraries(btcF_amount_tests PRIVATE btcF_core)
