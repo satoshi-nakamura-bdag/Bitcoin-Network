@@ -46,10 +46,22 @@ jobs:
         run: |
           npm install --ignore-scripts
           npm test
+      - name: Build OpenSSL 3.5.5 with standardized ML-DSA-65
+        working-directory: source
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://www.openssl.org/source/openssl-3.5.5.tar.gz -o openssl-3.5.5.tar.gz
+          tar -xzf openssl-3.5.5.tar.gz
+          cd openssl-3.5.5
+          ./Configure linux-x86_64 no-shared no-tests --prefix="${GITHUB_WORKSPACE}/openssl-install"
+          make -j2
+          make install_sw
       - name: Configure
         working-directory: source
         run: |
           cmake -S . -B build \
+            -DOPENSSL_ROOT_DIR="${GITHUB_WORKSPACE}/openssl-install" \
+            -DOPENSSL_USE_STATIC_LIBS=TRUE \
             -DCMAKE_C_COMPILER=${{ matrix.compiler }} \
             -DCMAKE_C_FLAGS="${{ matrix.cflags }}" \
             -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.linker_flags }}"
