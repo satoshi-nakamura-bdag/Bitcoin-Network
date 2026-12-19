@@ -194,13 +194,10 @@ class MainActivity : Activity() {
     }
 
     private fun stopParticipationService() {
-        val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_STOP)
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            status.text = "Participation service stop requested."
-        } catch (error: Exception) {
-            status.text = "Unable to stop participation service: " + (error.message ?: "unknown error")
-        }
+        getSharedPreferences("btcn_participation_v1", MODE_PRIVATE)
+            .edit().putBoolean("enabled", false).apply()
+        stopService(Intent(this, ParticipationService::class.java))
+        status.text = "Participation service stop requested."
     }
 
     private fun consume(edit: EditText): ByteArray {
