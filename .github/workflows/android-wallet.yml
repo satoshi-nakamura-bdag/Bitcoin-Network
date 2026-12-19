@@ -63,7 +63,18 @@ jobs:
 
       - name: Build debug APK
         working-directory: source/android
-        run: gradle --no-daemon assembleDebug -PopensslRootDir="${GITHUB_WORKSPACE}/source/android/openssl-arm64"
+        env:
+          BTCN_FIREBASE_API_KEY: ${{ secrets.BTCN_FIREBASE_API_KEY }}
+          BTCN_FIREBASE_APP_ID: ${{ secrets.BTCN_FIREBASE_APP_ID }}
+          BTCN_FIREBASE_PROJECT_ID: ${{ secrets.BTCN_FIREBASE_PROJECT_ID }}
+          BTCN_FIREBASE_DATABASE_URL: ${{ secrets.BTCN_FIREBASE_DATABASE_URL }}
+        run: |
+          gradle --no-daemon assembleDebug \
+            -PopensslRootDir="${GITHUB_WORKSPACE}/source/android/openssl-arm64" \
+            -PbtcnFirebaseApiKey="${BTCN_FIREBASE_API_KEY}" \
+            -PbtcnFirebaseAppId="${BTCN_FIREBASE_APP_ID}" \
+            -PbtcnFirebaseProjectId="${BTCN_FIREBASE_PROJECT_ID}" \
+            -PbtcnFirebaseDatabaseUrl="${BTCN_FIREBASE_DATABASE_URL}"
 
       - name: Verify APK output
         working-directory: source
