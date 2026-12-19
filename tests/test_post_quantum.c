@@ -9,16 +9,16 @@
 
 int main(void)
 {
-    static const uint8_t message[] = "BTCF ML-DSA-65 self-test";
-    static const uint8_t altered[] = "BTCF ML-DSA-65 altered";
+    static const uint8_t message[] = "BTCN ML-DSA-65 self-test";
+    static const uint8_t altered[] = "BTCN ML-DSA-65 altered";
     uint8_t private_key[BTCF_PQ_PRIVATE_KEY_DER_MAX];
     uint8_t public_key[BTCF_PQ_PUBLIC_KEY_DER_MAX];
     uint8_t signature[BTCF_PQ_SIGNATURE_MAX];
     size_t private_size = 0u, public_size = 0u, signature_size = 0u;
 
     if (!btcF_pq_ml_dsa_65_available()) {
-        (void)puts("ML-DSA-65 provider unavailable; capability probe passed.");
-        return 0;
+        (void)fputs("ML-DSA-65 provider is required but unavailable.\n", stderr);
+        return 1;
     }
 
     assert(btcF_pq_ml_dsa_65_generate(
