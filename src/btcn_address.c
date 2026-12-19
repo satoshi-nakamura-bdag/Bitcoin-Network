@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <openssl/evp.h>
+#include <openssl/crypto.h>
 
 static const char BECH32_CHARSET[] = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 static const uint32_t BECH32M_CONST = 0x2bc830a3u;
