@@ -29,6 +29,23 @@ Each epoch path is create-once under the supplied database rules. The app queues
 
 Deploy `database.rules.json` to the Realtime Database Rules tab. These rules restrict users to their own authenticated UID and prevent rewriting an existing epoch claim. They are access-control rules, not cryptographic proof verification.
 
+## Cloud Functions claim verification
+
+The repository includes a Firebase Functions v2 trigger in `firebase/functions`. It verifies the current Android P-256 ECDSA heartbeat signature, UID/path binding, sequence shape, and a short epoch freshness window. It writes results only under `presenceVerification/{uid}/{epoch}`; clients have read-only access to their own result.
+
+Deploy with the Firebase CLI from the repository root after selecting the BTCN Firebase project:
+
+```sh
+firebase use --add
+cd firebase/functions
+npm install
+npm test
+cd ../..
+firebase deploy --only database,functions
+```
+
+The function uses the Admin SDK service identity provided by Firebase; never ship its credentials in the APK. The function's successful result means only that the device signature was verified. It deliberately leaves node admission pending and cannot award BTCN.
+
 ## Required server-side verification before rewards
 
 A trusted Cloud Function or BTCN validator must:
@@ -42,4 +59,4 @@ Never trust client-provided `verification_status`, balances, reward amounts, dev
 
 ## Current implementation limits
 
-The Android participation service currently uses Android Keystore P-256 ECDSA for its device identity. It is not yet ML-DSA-65 and does not prove one physical device per account. The Firebase client transport is implemented, but a live connection requires the BTCN Firebase project settings above and deployed rules. The node-side Cloud Function/validator and P2P bridge are still required before any claim can earn BTCN.
+The Android participation service currently uses Android Keystore P-256 ECDSA for its device identity. It is not yet ML-DSA-65 and does not prove one physical device per account. The Firebase client transport and signature-verification Cloud Function are implemented, but a live connection requires the BTCN Firebase project settings above and deployment to a Firebase project. The node-side P2P/consensus admission bridge is still required before any claim can earn BTCN.
