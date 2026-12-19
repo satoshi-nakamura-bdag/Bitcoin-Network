@@ -126,6 +126,7 @@ class ParticipationService : Service() {
         val publicKey = keyStore.getCertificate(KEY_ALIAS).publicKey
         val sequence = prefs.getLong("sequence", 0L) + 1L
         val elapsed = SystemClock.elapsedRealtime()
+        val epoch = System.currentTimeMillis() / INTERVAL_MS
         val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$sequence\n$elapsed"
             .toByteArray(Charsets.UTF_8)
         val signer = Signature.getInstance("SHA256withECDSA")
@@ -136,6 +137,7 @@ class ParticipationService : Service() {
         val event = JSONObject()
             .put("version", 1)
             .put("sequence", sequence)
+            .put("epoch", epoch)
             .put("elapsed_realtime_ms", elapsed)
             .put("identity_algorithm", "ECDSA-secp256r1-SHA256")
             .put("public_key_der", Base64.encodeToString(publicKey.encoded, Base64.NO_WRAP))
@@ -148,6 +150,9 @@ class ParticipationService : Service() {
             .putLong("sequence", sequence)
             .putString("outbox", outbox.toString())
             .apply()
+        FirebaseTransport.submitClaim(this, event) { delivered, detail ->
+            updateNotification(if (delivered) detail else "Claim queued locally: $detail")
+        }
     }
 
     private fun createNotificationChannel() {
