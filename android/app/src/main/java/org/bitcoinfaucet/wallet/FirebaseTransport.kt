@@ -55,7 +55,7 @@ object FirebaseTransport {
                         "epoch" to epoch,
                         "sequence" to sequence,
                         "identity_algorithm" to claim.optString("identity_algorithm"),
-                        "public_key_der" to claim.optString("public_key_der"),
+                        "public_key" to claim.optString("public_key"),
                         "signature" to claim.optString("signature"),
                         "submitted_at_server" to com.google.firebase.database.ServerValue.TIMESTAMP,
                         "verification_status" to "PENDING"
