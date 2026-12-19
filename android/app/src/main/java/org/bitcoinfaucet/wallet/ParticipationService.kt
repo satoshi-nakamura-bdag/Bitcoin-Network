@@ -127,7 +127,7 @@ class ParticipationService : Service() {
         val sequence = prefs.getLong("sequence", 0L) + 1L
         val elapsed = SystemClock.elapsedRealtime()
         val epoch = System.currentTimeMillis() / INTERVAL_MS
-        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$sequence\n$elapsed"
+        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$epoch\n$sequence"
             .toByteArray(Charsets.UTF_8)
         val signer = Signature.getInstance("SHA256withECDSA")
         signer.initSign(privateKey)
