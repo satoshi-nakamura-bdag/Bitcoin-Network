@@ -4,20 +4,22 @@ const crypto = require("node:crypto");
 
 const EPOCH_MS = 10 * 60 * 1000;
 const DOMAIN = "BTCN-PRESENCE-HEARTBEAT-V1";
+const ML_DSA_65_PUBLIC_KEY_BYTES = 1952;
+const ML_DSA_65_SIGNATURE_BYTES = 3309;
 
-function decodeBase64(value, maximumBytes) {
-  if (typeof value !== "string" || value.length === 0 || value.length > maximumBytes * 2) {
+function decodeBase64(value, expectedBytes) {
+  if (typeof value !== "string" || value.length > expectedBytes * 2) {
     throw new Error("Invalid encoded field length");
   }
   const decoded = Buffer.from(value, "base64");
-  if (decoded.length === 0 || decoded.length > maximumBytes ||
-      decoded.toString("base64").replace(/=+$/, "") !== value.replace(/=+$/, "")) {
-    throw new Error("Invalid base64 field");
+  if (decoded.length !== expectedBytes ||
+      decoded.toString("base64") !== value) {
+    throw new Error("Invalid ML-DSA-65 field encoding");
   }
   return decoded;
 }
 
-function verifyClaim(uid, epochPath, claim, nowMs = Date.now()) {
+async function verifyClaim(uid, epochPath, claim, nowMs = Date.now()) {
   if (!uid || typeof uid !== "string" || !/^[-A-Za-z0-9_]{1,128}$/.test(uid)) {
     throw new Error("Invalid Firebase identity");
   }
@@ -31,7 +33,7 @@ function verifyClaim(uid, epochPath, claim, nowMs = Date.now()) {
   if (!Number.isSafeInteger(claim.sequence) || claim.sequence < 1) {
     throw new Error("Invalid sequence");
   }
-  if (claim.identity_algorithm !== "ECDSA-secp256r1-SHA256") {
+  if (claim.identity_algorithm !== "ML-DSA-65") {
     throw new Error("Unsupported identity algorithm");
   }
   const currentEpoch = Math.floor(nowMs / EPOCH_MS);
@@ -39,26 +41,18 @@ function verifyClaim(uid, epochPath, claim, nowMs = Date.now()) {
     throw new Error("Claim epoch is outside the accepted freshness window");
   }
 
-  const publicKeyDer = decodeBase64(claim.public_key_der, 4096);
-  const signature = decodeBase64(claim.signature, 1024);
-  const publicKey = crypto.createPublicKey({
-    key: publicKeyDer,
-    format: "der",
-    type: "spki"
-  });
-  if (publicKey.asymmetricKeyType !== "ec" ||
-      publicKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
-    throw new Error("Device key is not P-256");
-  }
-
+  const publicKey = decodeBase64(claim.public_key, ML_DSA_65_PUBLIC_KEY_BYTES);
+  const signature = decodeBase64(claim.signature, ML_DSA_65_SIGNATURE_BYTES);
+  const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa.js");
   const message = Buffer.from(
     DOMAIN + "\n" + epoch + "\n" + claim.sequence,
     "utf8"
   );
-  const valid = crypto.verify("sha256", message, publicKey, signature);
-  if (!valid) throw new Error("Invalid device signature");
+  if (!ml_dsa65.verify(signature, message, publicKey)) {
+    throw new Error("Invalid ML-DSA-65 device signature");
+  }
 
-  const fingerprint = crypto.createHash("sha256").update(publicKeyDer).digest("hex");
+  const fingerprint = crypto.createHash("sha256").update(publicKey).digest("hex");
   return {
     version: 1,
     firebase_uid: uid,
