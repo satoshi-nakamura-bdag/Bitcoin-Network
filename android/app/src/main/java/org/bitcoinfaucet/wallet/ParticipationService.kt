@@ -75,7 +75,11 @@ class ParticipationService : Service() {
                 ))
                 if (!running) {
                     running = true
-                    createSignedHeartbeat()
+                    try {
+                        createSignedHeartbeat()
+                    } catch (_: Exception) {
+                        updateNotification("Participation service active; local proof creation failed")
+                    }
                     handler.removeCallbacks(heartbeat)
                     handler.postDelayed(heartbeat, INTERVAL_MS)
                 }
@@ -163,7 +167,7 @@ class ParticipationService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("Bitcoin Network")
             .setContentText(message)
             .setOngoing(true)
