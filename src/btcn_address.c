@@ -145,7 +145,7 @@ bool btcn_address_decode(
     const char *address, uint8_t program[BTCN_ADDRESS_PROGRAM_SIZE])
 {
     uint8_t values[90], decoded[64];
-    char normalized[90];
+    char normalized[91];
     size_t length, separator = SIZE_MAX, value_count = 0u, decoded_size = 0u;
     size_t i, lower = 0u, upper = 0u;
     uint32_t chk;
