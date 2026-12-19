@@ -13,6 +13,10 @@ android {
 
     defaultConfig {
         applicationId = "org.bitcoinfaucet.wallet"
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${providers.gradleProperty("btcnFirebaseApiKey").orElse("").get()}\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${providers.gradleProperty("btcnFirebaseAppId").orElse("").get()}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("btcnFirebaseProjectId").orElse("").get()}\"")
+        buildConfigField("String", "FIREBASE_DATABASE_URL", "\"${providers.gradleProperty("btcnFirebaseDatabaseUrl").orElse("").get()}\"")
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -28,6 +32,10 @@ android {
                 cppFlags += listOf("-std=c++17")
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -50,4 +58,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-database")
 }
