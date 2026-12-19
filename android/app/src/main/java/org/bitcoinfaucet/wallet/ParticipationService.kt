@@ -181,7 +181,7 @@ class ParticipationService : Service() {
         val identity = loadOrCreateIdentity()
         val privateDer = identity.first
         val publicKey = identity.second
-        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$epoch\\n$sequence"
+        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$epoch\n$sequence"
             .toByteArray(Charsets.UTF_8)
         val signature = try {
             nativeSignDeviceIdentity(privateDer, payload)
