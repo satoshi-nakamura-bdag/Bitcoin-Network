@@ -187,7 +187,7 @@ class MainActivity : Activity() {
         val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_START)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            status.text = "Participation service requested. Proofs are queued locally until a BTCN node connection is implemented."
+            status.text = "BTCN participation service requested. Claims are sent through the configured BTCN Firebase project."
         } catch (error: Exception) {
             status.text = "Unable to start participation service: " + (error.message ?: "unknown error")
         }
