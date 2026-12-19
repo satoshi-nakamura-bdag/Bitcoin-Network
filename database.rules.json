@@ -24,8 +24,8 @@
             "identity_algorithm": {
               ".validate": "newData.val() === 'ML-DSA-65'"
             },
-            "public_key_der": {
-              ".validate": "newData.isString() && newData.val().length <= 4096"
+            "public_key": {
+              ".validate": "newData.isString() && newData.val().length === 2604"
             },
             "signature": {
               ".validate": "newData.isString() && newData.val().length === 4412"
