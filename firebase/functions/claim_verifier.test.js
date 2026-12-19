@@ -2,60 +2,80 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
+const { ml_dsa65 } = require("@noble/post-quantum/ml-dsa.js");
 const { verifyClaim } = require("./claim_verifier");
 
 const EPOCH_MS = 10 * 60 * 1000;
 const now = 1_800_000_000_000;
 const epoch = Math.floor(now / EPOCH_MS);
+const DOMAIN = "BTCN-PRESENCE-HEARTBEAT-V1";
 
 function makeClaim(uid = "firebase-user-1", claimEpoch = epoch, sequence = 1) {
-  const pair = crypto.generateKeyPairSync("ec", {
-    namedCurve: "prime256v1"
-  });
-  const publicKeyDer = pair.publicKey.export({ format: "der", type: "spki" });
-  const message = Buffer.from(
-    "BTCN-PRESENCE-HEARTBEAT-V1\n" + claimEpoch + "\n" + sequence
+  const pair = ml_dsa65.keygen();
+  const message = new TextEncoder().encode(
+    DOMAIN + "\n" + claimEpoch + "\n" + sequence
   );
-  const signature = crypto.sign("sha256", message, pair.privateKey);
+  const signature = ml_dsa65.sign(message, pair.secretKey);
   return {
     uid,
     version: 1,
     epoch: claimEpoch,
     sequence,
-    identity_algorithm: "ECDSA-secp256r1-SHA256",
-    public_key_der: publicKeyDer.toString("base64"),
-    signature: signature.toString("base64")
+    identity_algorithm: "ML-DSA-65",
+    public_key: Buffer.from(pair.publicKey).toString("base64"),
+    signature: Buffer.from(signature).toString("base64")
   };
 }
 
-test("accepts a correctly signed fresh claim", () => {
+test("accepts a correctly signed fresh ML-DSA-65 claim", async () => {
   const claim = makeClaim();
-  const result = verifyClaim(claim.uid, String(epoch), claim, now);
+  const result = await verifyClaim(claim.uid, String(epoch), claim, now);
   assert.equal(result.signature_verified, true);
+  assert.equal(result.identity_algorithm, "ML-DSA-65");
   assert.equal(result.admission_status, "PENDING_NODE_ADMISSION");
   assert.equal(result.reward_status, "NOT_ELIGIBLE");
 });
 
-test("rejects a modified signature payload", () => {
+test("rejects a modified ML-DSA-65 signature payload", async () => {
   const claim = makeClaim();
   claim.sequence += 1;
-  assert.throws(() => verifyClaim(claim.uid, String(epoch), claim, now), /signature/);
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /signature/
+  );
 });
 
-test("rejects UID/path mismatch", () => {
+test("rejects UID/path mismatch", async () => {
   const claim = makeClaim();
-  assert.throws(() => verifyClaim("another-user", String(epoch), claim, now), /mismatch/);
+  await assert.rejects(
+    verifyClaim("another-user", String(epoch), claim, now),
+    /mismatch/
+  );
 });
 
-test("rejects stale epochs", () => {
+test("rejects stale epochs", async () => {
   const stale = epoch - 3;
   const claim = makeClaim("firebase-user-1", stale);
-  assert.throws(() => verifyClaim(claim.uid, String(stale), claim, now), /freshness/);
+  await assert.rejects(
+    verifyClaim(claim.uid, String(stale), claim, now),
+    /freshness/
+  );
 });
 
-test("rejects unsupported algorithms", () => {
+test("rejects classical ECDSA identity claims", async () => {
   const claim = makeClaim();
-  claim.identity_algorithm = "ML-DSA-65";
-  assert.throws(() => verifyClaim(claim.uid, String(epoch), claim, now), /Unsupported/);
+  claim.identity_algorithm = "ECDSA-secp256r1-SHA256";
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /Unsupported/
+  );
+});
+
+test("rejects malformed ML-DSA-65 public keys", async () => {
+  const claim = makeClaim();
+  claim.public_key = Buffer.from([1, 2, 3]).toString("base64");
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /encoding/
+  );
 });
