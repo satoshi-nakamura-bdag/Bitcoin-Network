@@ -15,10 +15,11 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.KeyPairGenerator
 import java.security.KeyStore
-import java.security.Signature
-import java.security.spec.ECGenParameterSpec
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Local participation heartbeat service.
@@ -33,11 +34,15 @@ class ParticipationService : Service() {
         const val ACTION_STOP = "org.bitcoinfaucet.wallet.action.STOP_PARTICIPATION"
         private const val CHANNEL_ID = "btcn_participation"
         private const val NOTIFICATION_ID = 4107
-        private const val KEY_ALIAS = "btcn-device-identity-v1"
+        private const val KEY_ALIAS = "btcn-device-identity-ml-dsa-65-v1"
         private const val PREFS = "btcn_participation_v1"
+        init { System.loadLibrary("btcF_wallet") }
         private const val INTERVAL_MS = 10L * 60L * 1000L
         private const val MAX_OUTBOX = 50
     }
+
+    private external fun nativeGenerateDeviceIdentity(): Array<ByteArray>?
+    private external fun nativeSignDeviceIdentity(privateKeyDer: ByteArray, message: ByteArray): ByteArray?
 
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -105,27 +110,66 @@ class ParticipationService : Service() {
         stopSelf()
     }
 
-    private fun createSignedHeartbeat() {
+    private fun encryptionKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        if (!keyStore.containsAlias(KEY_ALIAS)) {
-            val generator = KeyPairGenerator.getInstance(
-                KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore"
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            return (keyStore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
+        }
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
-            generator.initialize(
-                KeyGenParameterSpec.Builder(
-                    KEY_ALIAS,
-                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
-                )
-                    .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setUserAuthenticationRequired(false)
-                    .build()
-            )
-            generator.generateKeyPair()
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .setKeySize(256)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun loadOrCreateIdentity(): Pair<ByteArray, ByteArray> {
+        val publicEncoded = prefs.getString("ml_dsa_public_key", null)
+        val ivEncoded = prefs.getString("ml_dsa_private_iv", null)
+        val cipherEncoded = prefs.getString("ml_dsa_private_ciphertext", null)
+        if (publicEncoded != null && ivEncoded != null && cipherEncoded != null) {
+            val iv = Base64.decode(ivEncoded, Base64.NO_WRAP)
+            val ciphertext = Base64.decode(cipherEncoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, iv))
+            val privateDer = cipher.doFinal(ciphertext)
+            val publicKey = Base64.decode(publicEncoded, Base64.NO_WRAP)
+            if (publicKey.size != 1952) {
+                privateDer.fill(0)
+                throw IllegalStateException("Stored ML-DSA-65 public key has an invalid size")
+            }
+            return Pair(privateDer, publicKey)
         }
 
-        val privateKey = keyStore.getKey(KEY_ALIAS, null) as java.security.PrivateKey
-        val publicKey = keyStore.getCertificate(KEY_ALIAS).publicKey
+        val generated = nativeGenerateDeviceIdentity()
+            ?: throw IllegalStateException("Native ML-DSA-65 key generation failed")
+        if (generated.size != 2 || generated[0].isEmpty() || generated[1].size != 1952) {
+            generated.forEach { it.fill(0) }
+            throw IllegalStateException("Native ML-DSA-65 key generation returned invalid key data")
+        }
+        val privateDer = generated[0]
+        val publicKey = generated[1]
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val ciphertext = cipher.doFinal(privateDer)
+        prefs.edit()
+            .putString("ml_dsa_public_key", Base64.encodeToString(publicKey, Base64.NO_WRAP))
+            .putString("ml_dsa_private_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("ml_dsa_private_ciphertext", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+            .apply()
+        return Pair(privateDer, publicKey)
+    }
+
+    private fun createSignedHeartbeat() {
         val sequence = prefs.getLong("sequence", 0L) + 1L
         val elapsed = SystemClock.elapsedRealtime()
         val epoch = System.currentTimeMillis() / INTERVAL_MS
@@ -133,22 +177,30 @@ class ParticipationService : Service() {
             retryPendingClaims()
             return
         }
-        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$epoch\n$sequence"
+
+        val identity = loadOrCreateIdentity()
+        val privateDer = identity.first
+        val publicKey = identity.second
+        val payload = "BTCN-PRESENCE-HEARTBEAT-V1\\n$epoch\\n$sequence"
             .toByteArray(Charsets.UTF_8)
-        val signer = Signature.getInstance("SHA256withECDSA")
-        signer.initSign(privateKey)
-        signer.update(payload)
-        val signature = signer.sign()
+        val signature = try {
+            nativeSignDeviceIdentity(privateDer, payload)
+                ?: throw IllegalStateException("Native ML-DSA-65 signing failed")
+        } finally {
+            privateDer.fill(0)
+        }
 
         val event = JSONObject()
             .put("version", 1)
             .put("sequence", sequence)
             .put("epoch", epoch)
             .put("elapsed_realtime_ms", elapsed)
-            .put("identity_algorithm", "ECDSA-secp256r1-SHA256")
-            .put("public_key_der", Base64.encodeToString(publicKey.encoded, Base64.NO_WRAP))
+            .put("identity_algorithm", "ML-DSA-65")
+            .put("public_key", Base64.encodeToString(publicKey, Base64.NO_WRAP))
             .put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
             .put("transport_state", "QUEUED_FOR_FIREBASE")
+        publicKey.fill(0)
+        signature.fill(0)
         val outbox = JSONArray(prefs.getString("outbox", "[]") ?: "[]")
         outbox.put(event)
         while (outbox.length() > MAX_OUTBOX) outbox.remove(0)
