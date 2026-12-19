@@ -22,7 +22,7 @@ exports.verifyPresenceClaim = onValueCreated(
     );
 
     try {
-      const verified = verifyClaim(uid, epoch, claim);
+      const verified = await verifyClaim(uid, epoch, claim);
       const transaction = await resultRef.transaction((current) => {
         if (current !== null) return;
         return verified;
