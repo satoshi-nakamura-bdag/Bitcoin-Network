@@ -78,3 +78,63 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: ctest --test-dir build --output-on-failure -E 'p2p|pof'
+
+  android:
+    name: Android unified application APK
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    timeout-minutes: 120
+    steps:
+      - name: Download source archive
+        run: |
+          curl --fail --location --retry 3 \
+            "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${GITHUB_SHA}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build OpenSSL 3.5.5 for Android arm64
+        working-directory: source
+        run: |
+          set -euo pipefail
+          export PATH="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin:${PATH}"
+          curl --fail --location --retry 3 https://www.openssl.org/source/openssl-3.5.5.tar.gz -o openssl-3.5.5.tar.gz
+          tar -xzf openssl-3.5.5.tar.gz
+          cd openssl-3.5.5
+          ./Configure android-arm64 -D__ANDROID_API__=26 -Wl,-z,max-page-size=16384 no-shared no-tests --prefix="${GITHUB_WORKSPACE}/source/android/openssl-arm64"
+          make -j2
+          make install_sw
+      - name: Build Android APK with BTCN Firebase configuration
+        working-directory: source/android
+        env:
+          BTCN_FIREBASE_API_KEY: ${{ secrets.BTCN_FIREBASE_API_KEY }}
+          BTCN_FIREBASE_APP_ID: ${{ secrets.BTCN_FIREBASE_APP_ID }}
+          BTCN_FIREBASE_PROJECT_ID: ${{ secrets.BTCN_FIREBASE_PROJECT_ID }}
+          BTCN_FIREBASE_DATABASE_URL: ${{ secrets.BTCN_FIREBASE_DATABASE_URL }}
+        run: |
+          gradle --no-daemon :app:assembleDebug \
+            -PopensslRootDir="${GITHUB_WORKSPACE}/source/android/openssl-arm64" \
+            -PbtcnFirebaseApiKey="${BTCN_FIREBASE_API_KEY}" \
+            -PbtcnFirebaseAppId="${BTCN_FIREBASE_APP_ID}" \
+            -PbtcnFirebaseProjectId="${BTCN_FIREBASE_PROJECT_ID}" \
+            -PbtcnFirebaseDatabaseUrl="${BTCN_FIREBASE_DATABASE_URL}"
+          if [ -z "${BTCN_FIREBASE_API_KEY}" ] || [ -z "${BTCN_FIREBASE_APP_ID}" ] || [ -z "${BTCN_FIREBASE_PROJECT_ID}" ] || [ -z "${BTCN_FIREBASE_DATABASE_URL}" ]; then
+            echo "::warning::APK compiled without complete BTCN Firebase project configuration; live backend connectivity is not configured."
+          fi
+      - name: Verify Android APK
+        run: test -s source/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BTCN-Android-ML-DSA-65-debug
+          path: source/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
