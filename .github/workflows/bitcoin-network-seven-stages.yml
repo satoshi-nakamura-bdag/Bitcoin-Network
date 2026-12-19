@@ -102,9 +102,20 @@ jobs:
           ./Configure android-arm64 -D__ANDROID_API__=26 -Wl,-z,max-page-size=16384 no-shared no-tests --prefix="${GITHUB_WORKSPACE}/android/openssl-arm64"
           make -j2
           make install_sw
-      - name: Compile wallet and miner
+      - name: Compile Android wallet
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug -PopensslRootDir="${GITHUB_WORKSPACE}/android/openssl-arm64"
+        env:
+          BTCN_FIREBASE_API_KEY: ${{ secrets.BTCN_FIREBASE_API_KEY }}
+          BTCN_FIREBASE_APP_ID: ${{ secrets.BTCN_FIREBASE_APP_ID }}
+          BTCN_FIREBASE_PROJECT_ID: ${{ secrets.BTCN_FIREBASE_PROJECT_ID }}
+          BTCN_FIREBASE_DATABASE_URL: ${{ secrets.BTCN_FIREBASE_DATABASE_URL }}
+        run: |
+          gradle --no-daemon :app:assembleDebug \
+            -PopensslRootDir="${GITHUB_WORKSPACE}/android/openssl-arm64" \
+            -PbtcnFirebaseApiKey="${BTCN_FIREBASE_API_KEY}" \
+            -PbtcnFirebaseAppId="${BTCN_FIREBASE_APP_ID}" \
+            -PbtcnFirebaseProjectId="${BTCN_FIREBASE_PROJECT_ID}" \
+            -PbtcnFirebaseDatabaseUrl="${BTCN_FIREBASE_DATABASE_URL}"
       - name: Verify wallet APK output
         run: |
           set -euo pipefail
