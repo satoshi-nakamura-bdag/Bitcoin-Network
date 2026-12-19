@@ -63,8 +63,8 @@ After adding the four GitHub secrets and deploying the backend:
 
 1. Run the Android wallet workflow and inspect the APK artifact.
 2. Install it on a test device and authenticate anonymously.
-3. Confirm a new record appears under `presenceClaims/{uid}/{epoch}` in the BTCN Realtime Database.
-4. Confirm the server-owned result appears under `presenceVerification/{uid}/{epoch}`.
+3. Confirm a new record appears under `/btcn/presenceClaims/{uid}/{epoch}` in the BTCN Realtime Database.
+4. Confirm the server-owned result appears under `/btcn/presenceVerification/{uid}/{epoch}`.
 5. Confirm the result remains `PENDING_NODE_ADMISSION` and `NOT_ELIGIBLE` until BTCN consensus admission is implemented and tested.
 
 Do not treat a successful APK build or a successful Firebase write as proof that P2P, consensus, mining, or rewards are complete.
