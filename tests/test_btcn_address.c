@@ -39,6 +39,12 @@ int main(void)
     assert(!btcn_address_from_ml_dsa_public_key(
         public_key, sizeof(public_key) - 1u, address, sizeof(address)));
     assert(!btcn_address_decode("wrong1qqqqqq", decoded));
+    {
+        char maximum_length_input[91];
+        (void)memset(maximum_length_input, 'q', 90u);
+        maximum_length_input[90] = '\0';
+        assert(!btcn_address_decode(maximum_length_input, decoded));
+    }
 
     (void)puts("BTCN Bech32m address tests passed.");
     return 0;
