@@ -53,18 +53,18 @@ The Functions deployment uses the Firebase-managed Admin service identity. Do no
 
 ## 4. Current protocol boundary
 
-The current Android transport and Cloud Function are an initial connectivity/claim-verification scaffold. The present heartbeat implementation uses P-256 ECDSA; it is not the final BTCN ML-DSA-65 identity protocol. The Cloud Function verifies that legacy bootstrap signature and leaves node admission pending. It does not prove a unique physical device, implement complete anti-Sybil admission, run BTCN consensus, or award rewards.
+The participation claim format uses standardized ML-DSA-65 signatures. The Android service generates its device identity through the native OpenSSL 3.5.5 implementation, encrypts the private-key DER with an Android Keystore AES-256-GCM key, and submits the raw 1952-byte ML-DSA-65 public key plus the 3309-byte signature. The Firebase Cloud Function verifies the claim with the FIPS 204 ML-DSA-65 implementation from `@noble/post-quantum`.
 
-Before Testnet rewards are enabled, migrate the claim format and verifier to the BTCN ML-DSA-65 proof format, add replay/sequence and device-attestation policy, and connect accepted claims to BTCN node admission and deterministic finalized reward accounting. Firebase is transport and project infrastructure, never the BTCN public ledger or source of token issuance.
+A valid signature proves control of the submitted key and binds the claim to its UID, epoch, and sequence. It does not, by itself, prove one unique physical device or complete anti-Sybil resistance. Verification therefore leaves admission pending and rewards ineligible. Firebase provides BTCN-owned authentication and claim transport; it is not the BTCN consensus engine, public ledger, or source of token issuance.
 
 ## 5. Verify the connection
 
-After adding the four GitHub secrets and deploying the backend:
+After adding the four GitHub secrets and deploying the BTCN-owned backend:
 
-1. Run the Android wallet workflow and inspect the APK artifact.
-2. Install it on a test device and authenticate anonymously.
-3. Confirm a new record appears under `/btcn/presenceClaims/{uid}/{epoch}` in the BTCN Realtime Database.
+1. Run the Android workflow and inspect the APK artifact.
+2. Install it on a test device and authenticate with the BTCN Firebase project.
+3. Confirm a record appears under `/btcn/presenceClaims/{uid}/{epoch}`.
 4. Confirm the server-owned result appears under `/btcn/presenceVerification/{uid}/{epoch}`.
-5. Confirm the result remains `PENDING_NODE_ADMISSION` and `NOT_ELIGIBLE` until BTCN consensus admission is implemented and tested.
+5. Confirm the result reports `signature_verified: true`, while admission remains `PENDING_NODE_ADMISSION` and rewards remain `NOT_ELIGIBLE` until the separate BTCN admission and accounting rules are implemented and tested.
 
-Do not treat a successful APK build or a successful Firebase write as proof that P2P, consensus, mining, or rewards are complete.
+A successful APK build is not proof of a live Firebase round-trip. A successful claim verification is not proof of physical-device uniqueness, consensus admission, or reward issuance.
