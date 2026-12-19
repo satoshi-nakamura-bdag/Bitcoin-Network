@@ -37,7 +37,7 @@ test("accepts a correctly signed fresh ML-DSA-65 claim", async () => {
 });
 
 test("rejects a modified ML-DSA-65 signature payload", async () => {
-  const claim = makeClaim();
+  const claim = await makeClaim();
   claim.sequence += 1;
   await assert.rejects(
     verifyClaim(claim.uid, String(epoch), claim, now),
@@ -46,7 +46,7 @@ test("rejects a modified ML-DSA-65 signature payload", async () => {
 });
 
 test("rejects UID/path mismatch", async () => {
-  const claim = makeClaim();
+  const claim = await makeClaim();
   await assert.rejects(
     verifyClaim("another-user", String(epoch), claim, now),
     /mismatch/
@@ -63,7 +63,7 @@ test("rejects stale epochs", async () => {
 });
 
 test("rejects classical ECDSA identity claims", async () => {
-  const claim = makeClaim();
+  const claim = await makeClaim();
   claim.identity_algorithm = "ECDSA-secp256r1-SHA256";
   await assert.rejects(
     verifyClaim(claim.uid, String(epoch), claim, now),
@@ -72,7 +72,7 @@ test("rejects classical ECDSA identity claims", async () => {
 });
 
 test("rejects malformed ML-DSA-65 public keys", async () => {
-  const claim = makeClaim();
+  const claim = await makeClaim();
   claim.public_key = Buffer.from([1, 2, 3]).toString("base64");
   await assert.rejects(
     verifyClaim(claim.uid, String(epoch), claim, now),
