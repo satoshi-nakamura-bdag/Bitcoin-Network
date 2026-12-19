@@ -23,8 +23,8 @@ import java.security.spec.ECGenParameterSpec
 /**
  * Local participation heartbeat service.
  *
- * Jeva-style background participation service.
- * Firebase transports signed claims; BTCN validators must verify and admit them
+ * BTCN-owned background participation service.
+ * Firebase transports signed claims; BTCN protocol verification must admit them
  * before any consensus or reward effect.
  */
 class ParticipationService : Service() {
@@ -148,7 +148,7 @@ class ParticipationService : Service() {
             .put("identity_algorithm", "ECDSA-secp256r1-SHA256")
             .put("public_key_der", Base64.encodeToString(publicKey.encoded, Base64.NO_WRAP))
             .put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
-            .put("transport_state", "QUEUED_NO_PEER")
+            .put("transport_state", "QUEUED_FOR_FIREBASE")
         val outbox = JSONArray(prefs.getString("outbox", "[]") ?: "[]")
         outbox.put(event)
         while (outbox.length() > MAX_OUTBOX) outbox.remove(0)
