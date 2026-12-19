@@ -23,9 +23,9 @@ import java.security.spec.ECGenParameterSpec
 /**
  * Local participation heartbeat service.
  *
- * This deliberately does not award coins or pretend to be connected to a node.
- * Signed events are queued locally until the authenticated BTCN P2P transport
- * and consensus admission path are integrated.
+ * Jeva-style background participation service.
+ * Firebase transports signed claims; BTCN validators must verify and admit them
+ * before any consensus or reward effect.
  */
 class ParticipationService : Service() {
     companion object {
@@ -48,7 +48,8 @@ class ParticipationService : Service() {
             if (!running) return
             try {
                 createSignedHeartbeat()
-                updateNotification("Participation proof queued locally; waiting for BTCN node connection")
+                retryPendingClaims()
+                updateNotification("BTCN participation service is active")
             } catch (_: Exception) {
                 updateNotification("Participation service active; local proof creation failed")
             }
@@ -71,7 +72,7 @@ class ParticipationService : Service() {
             ACTION_START, null -> {
                 prefs.edit().putBoolean("enabled", true).apply()
                 startForeground(NOTIFICATION_ID, notification(
-                    "Participation service active; node transport is not connected yet"
+                    "BTCN participation service starting"
                 ))
                 if (!running) {
                     running = true
@@ -81,6 +82,7 @@ class ParticipationService : Service() {
                         updateNotification("Participation service active; local proof creation failed")
                     }
                     handler.removeCallbacks(heartbeat)
+                    retryPendingClaims()
                     handler.postDelayed(heartbeat, INTERVAL_MS)
                 }
             }
@@ -127,6 +129,10 @@ class ParticipationService : Service() {
         val sequence = prefs.getLong("sequence", 0L) + 1L
         val elapsed = SystemClock.elapsedRealtime()
         val epoch = System.currentTimeMillis() / INTERVAL_MS
+        if (prefs.getLong("last_epoch", -1L) == epoch) {
+            retryPendingClaims()
+            return
+        }
         val payload = "BTCN-PRESENCE-HEARTBEAT-V1\n$epoch\n$sequence"
             .toByteArray(Charsets.UTF_8)
         val signer = Signature.getInstance("SHA256withECDSA")
@@ -149,9 +155,36 @@ class ParticipationService : Service() {
         prefs.edit()
             .putLong("sequence", sequence)
             .putString("outbox", outbox.toString())
+            .putLong("last_epoch", epoch)
             .apply()
+        deliverClaim(event)
+    }
+
+    private fun retryPendingClaims() {
+        val pending = JSONArray(prefs.getString("outbox", "[]") ?: "[]")
+        for (index in 0 until pending.length()) {
+            val event = pending.optJSONObject(index) ?: continue
+            deliverClaim(event)
+        }
+    }
+
+    private fun deliverClaim(event: JSONObject) {
         FirebaseTransport.submitClaim(this, event) { delivered, detail ->
-            updateNotification(if (delivered) detail else "Claim queued locally: $detail")
+            if (delivered) {
+                val epoch = event.optLong("epoch", -1L)
+                val sequence = event.optLong("sequence", -1L)
+                val current = JSONArray(prefs.getString("outbox", "[]") ?: "[]")
+                val remaining = JSONArray()
+                for (index in 0 until current.length()) {
+                    val item = current.optJSONObject(index) ?: continue
+                    if (item.optLong("epoch", -2L) != epoch ||
+                        item.optLong("sequence", -2L) != sequence) {
+                        remaining.put(item)
+                    }
+                }
+                prefs.edit().putString("outbox", remaining.toString()).apply()
+            }
+            updateNotification(if (delivered) detail else "Claim retained for retry: $detail")
         }
     }
 
