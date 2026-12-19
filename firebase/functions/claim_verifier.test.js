@@ -2,7 +2,6 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ml_dsa65 } = require("@noble/post-quantum/ml-dsa.js");
 const { verifyClaim } = require("./claim_verifier");
 
 const EPOCH_MS = 10 * 60 * 1000;
@@ -10,7 +9,8 @@ const now = 1_800_000_000_000;
 const epoch = Math.floor(now / EPOCH_MS);
 const DOMAIN = "BTCN-PRESENCE-HEARTBEAT-V1";
 
-function makeClaim(uid = "firebase-user-1", claimEpoch = epoch, sequence = 1) {
+async function makeClaim(uid = "firebase-user-1", claimEpoch = epoch, sequence = 1) {
+  const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa.js");
   const pair = ml_dsa65.keygen();
   const message = new TextEncoder().encode(
     DOMAIN + "\n" + claimEpoch + "\n" + sequence
@@ -28,7 +28,7 @@ function makeClaim(uid = "firebase-user-1", claimEpoch = epoch, sequence = 1) {
 }
 
 test("accepts a correctly signed fresh ML-DSA-65 claim", async () => {
-  const claim = makeClaim();
+  const claim = await makeClaim();
   const result = await verifyClaim(claim.uid, String(epoch), claim, now);
   assert.equal(result.signature_verified, true);
   assert.equal(result.identity_algorithm, "ML-DSA-65");
@@ -55,7 +55,7 @@ test("rejects UID/path mismatch", async () => {
 
 test("rejects stale epochs", async () => {
   const stale = epoch - 3;
-  const claim = makeClaim("firebase-user-1", stale);
+  const claim = await makeClaim("firebase-user-1", stale);
   await assert.rejects(
     verifyClaim(claim.uid, String(stale), claim, now),
     /freshness/
