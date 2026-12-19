@@ -23,6 +23,8 @@ set_target_properties(crypto PROPERTIES
 set(BTCF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../../")
 add_library(btcF_wallet SHARED
     native_wallet.c
+    "${BTCF_ROOT}/src/crypto.c"
+    "${BTCF_ROOT}/src/post_quantum.c"
     "${BTCF_ROOT}/src/wallet_keys.c"
     "${BTCF_ROOT}/src/wallet.c"
 )
