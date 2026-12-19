@@ -1,0 +1,16 @@
+{
+  "name": "btcn-firebase-functions",
+  "private": true,
+  "description": "BTCN Firebase claim verification bridge",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}
