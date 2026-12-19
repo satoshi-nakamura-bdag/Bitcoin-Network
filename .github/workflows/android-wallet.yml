@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: btcn-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-arm64-apk:
     name: Build Bitcoin Network Android arm64 wallet APK
