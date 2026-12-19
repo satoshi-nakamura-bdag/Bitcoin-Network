@@ -1,68 +1,30 @@
-# Bitcoin Network (BTC)
+# Bitcoin Network (BTCN)
 
-An independent Bitcoin-inspired network relaunch concept: a new Layer 1 with a 21 million BTC maximum supply and a mobile-accessible participation model, inspired by the open, peer-to-peer launch philosophy of 2009. This is a new project, not the original Bitcoin network, Bitcoin Core, or an official continuation of them.
+Bitcoin Network (BTCN) is an independent Layer-1 electronic-cash project with a maximum supply of 21,000,000 BTCN and eight decimal places. It is a separate network and is not the original Bitcoin network or an official continuation of it.
 
-Bitcoin Network is an independent blockchain project exploring **Proof of Network Participation (PoNP)**: a verifiable, eligibility-based reward distribution model intended to make network participation accessible through mobile devices.
+## Current architecture
 
-> Bitcoin Network is an independent project. It is not Bitcoin (BTC), is not affiliated with Bitcoin Core or Bitcoin Knots, and does not claim endorsement by their developers.
+- **Native asset:** BTCN, capped at 21,000,000 units.
+- **Wallet cryptography:** ML-DSA-65 (FIPS 204) is the required post-quantum signature algorithm for BTCN identity and wallet authorization.
+- **Address format:** user-facing addresses use the `btcn1` network prefix. Address encoding and transaction authorization must be versioned and tested before any Mainnet use.
+- **Device participation:** the Android application creates a device-specific ML-DSA-65 identity and signs time-bounded participation claims.
+- **Backend:** BTCN uses its own Firebase project. Firebase Authentication, Realtime Database, and Cloud Functions provide application authentication and claim transport/verification. The BTCN backend does not use the JEVA Firebase project, database, credentials, or source code.
+- **Ledger:** BTCN native code owns monetary accounting, transaction validation, block rules, and finality. Firebase is not the public ledger and cannot issue BTCN.
+- **Android:** the target is one BTCN application combining wallet and participation functions.
 
-## Project documentation
+## Security boundaries
 
-- [Official project overview](docs/PROJECT_OVERVIEW.md)
-- [Whitepaper draft 0.1](docs/WHITEPAPER.md)
-- [Monetary design](docs/ECONOMICS.md)
-- [Proof of Network Participation engineering status](docs/CONSENSUS_STATUS.md)
-- [V-SHA256 virtual participation engine specification](docs/V-SHA256_V1.md)
-- [Transaction encoding and parser](docs/TRANSACTION_ENCODING_V1.md)
-- [Virtual participation accounting units (legacy VFH/VFD engineering names)](docs/VIRTUAL_POF_UNITS_V1.md)
-- [PoNP participation registry and recovery snapshot](docs/POF_PARTICIPATION_REGISTRY_V1.md)
-- [Paid participation devices](docs/PAID_DEVICES.md)
-- [Post-quantum security roadmap](docs/POST_QUANTUM_ROADMAP.md)
-- [Future mobile participation application specification](docs/FAUCET_APP_SPEC.md)
-- [AI Marketplace specification](docs/AI_MARKETPLACE_SPEC.md)
-- [Wallet WIF and key-management specification](docs/WALLET_PRIVATE_KEY_FORMAT_V1.md)
-- [UTXO ledger engineering status](docs/UTXO_LEDGER_V1.md)
-- [P2P frame protocol](docs/P2P_FRAME_V1.md)
-- [P2P connected peer registry](docs/P2P_PEER_REGISTRY_V1.md)
-- [Proprietary licensing and official-app security policy](docs/PROPRIETARY_LICENSE_AND_OFFICIAL_APP_SECURITY.md)
-
-## Project goals
-
-- Build an independent blockchain with BTC as its native asset.
-- Power a decentralized AI Marketplace where BTC is used to purchase AI models, agents, inference, compute, applications, training, and data services.
-- Support verifiable off-chain AI service delivery with on-chain commitments, payment, and settlement.
-- Design PoNP block production and reward validation without conventional CPU/GPU proof-of-work mining.
-- Provide a mobile application for participation, device eligibility, and reward tracking. The application is a client, not an authority that can mint coins.
-- Enforce a hard maximum supply of **21,000,000 BTC** through deterministic consensus rules.
-- Design for post-quantum cryptographic agility, including a carefully reviewed hybrid transition.
-- Make issuance, allocation, validation, and anti-abuse rules transparent and testable.
-
-## Initial economic parameters
-
-| Parameter | Initial specification |
-| --- | ---: |
-| Maximum supply | 21,000,000 BTC |
-| Developer allocation | 1,100,000 BTC |
-| Early-market reserve | 1,000,000 BTC |
-| Network participation distribution budget | 18,900,000 BTC |
-| Target block interval | 5 minutes |
-| Average target blocks per day | 288 |
-| Initial reward reference | 50 BTC |
-| Planned halving interval | 4 months |
-
-The allocations are included within the 21 million cap. The 50 BTC figure is a design reference, **not** a rule allowing every device to receive 50 BTC per block. The five-minute interval implies a target average of 288 blocks per 24-hour day; actual production can vary. Claim eligibility, reward calculation, epoch boundaries, rounding, and the complete emission schedule must be specified and enforced by consensus before a network launch.
-
-## Repository status
-
-This repository remains an early engineering project, not a production blockchain or Mainnet release. The C scaffold currently includes supply and amount invariants, block-header and Merkle primitives, transaction serialization and identifiers, block-header linkage and ordered transaction-Merkle commitment checks, an in-memory UTXO ledger with callback-gated atomic transaction application and checksummed snapshot persistence, a bounded checksummed P2P frame codec with blocking POSIX stream send/receive helpers, a version/chain/genesis handshake over connected sockets, nonce-bound ping/pong keepalive, canonical `inv`/`getdata`/`notfound` inventory message transport, bounded peer-scoped outstanding-request tracking and a bounded connected-peer registry, Ed25519 prototype primitives, and secp256k1 wallet primitives for WIF encoding/decoding, compressed public keys, DER low-S digest signatures, Base58Check address encoding, and an scrypt/AES-256-GCM keystore container with atomic encrypted-file save/load helpers. A small wallet-manager API now creates encrypted wallet files, imports WIF, derives addresses, supports atomic keystore passphrase rotation, and exports WIF only on explicit request using caller-supplied network prefixes. The PoNP participation registry now supports replay-protected event admission and deterministic checksummed snapshot save/load. These are tested primitives, not a complete node or audited wallet: BTC network prefixes, transaction sighash and script rules, wallet UI, Android hardware-backed secure-storage integration, backup/restore UX, and authenticated consensus recovery remain unfinished. Full PoNP consensus, persistent reorganization-aware chainstate, peer discovery, authenticated peer identity, socket connection lifecycle, object serving, request deadlines/retries, peer selection and full P2P synchronization, mempool, block validation, mobile clients, and adversarial security review remain to be implemented.
-
-## Brand identity
-
-The selected BTC visual reference is Satoshi Nakamoto's historic gold Bitcoin coin emblem. See [BRAND_IDENTITY.md](docs/BRAND_IDENTITY.md).
+- ML-DSA-65 signatures are mandatory for the new BTCN participation identity flow. Classical ECDSA claims are rejected by the Firebase verifier.
+- Android device private-key material is encrypted with AES-256-GCM using a key held by Android Keystore.
+- A valid signed claim proves control of a cryptographic key; it does not by itself prove a unique physical device or prevent all Sybil behavior.
+- Firebase claim verification does not automatically grant ledger admission or rewards. Those effects require deterministic BTCN protocol rules and validated ledger state.
+- Do not use development builds to store funds. Mainnet parameters, address encoding, transaction signing, reward issuance, and security review must be completed before launch.
 
 ## Build and test
 
-Requirements: CMake 3.20+ and a C11 compiler.
+Requirements: CMake 3.20+, a C11 compiler, and OpenSSL 3.5.5 or newer with the standardized ML-DSA-65 provider.
+
+Native build:
 
 ```sh
 cmake -S . -B build
@@ -70,21 +32,23 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-## Security
+The unified GitHub Actions workflow builds the native code with GCC and Clang, runs the Firebase claim-verifier tests, runs native regression tests, and builds the Android arm64 APK. The APK can compile without Firebase project settings, but it cannot connect to Firebase until the four BTCN Firebase Actions secrets are configured.
 
-Post-quantum security is a design objective, not a claim that this repository or any released network is already quantum-resistant. Cryptographic algorithms and implementations must be selected, integrated, tested, and independently reviewed before production use.
+## Firebase project configuration
 
-Do not use this software to hold funds or expose private keys. Never share a recovery phrase or private key.
+See [BTCN Firebase project setup](docs/BTCN_FIREBASE_PROJECT_SETUP.md). The project owner must create and control a separate BTCN Firebase project and configure:
+
+- `BTCN_FIREBASE_API_KEY`
+- `BTCN_FIREBASE_APP_ID`
+- `BTCN_FIREBASE_PROJECT_ID`
+- `BTCN_FIREBASE_DATABASE_URL`
+
+The Realtime Database claim namespace is `/btcn/`. Cloud Functions verify signed claims and write results under `/btcn/presenceVerification/`.
+
+## Repository status
+
+This repository is under active development. The current work integrates ML-DSA-65 device identity into the Android participation service and the independent Firebase verifier. The wallet's final `btcn1` address derivation, ML-DSA-65 transaction authorization, reward accounting, and full ledger admission path remain implementation and test gates. No Mainnet readiness or live Firebase connectivity is claimed by a successful compile alone.
 
 ## License
 
-BTC source code and project assets are proprietary, subject to the license-history notice in [LICENSE](LICENSE). Earlier MIT grants are not retroactively revoked. Viewing a public repository does not itself grant a new reuse license. See [the licensing and official-app security policy](docs/PROPRIETARY_LICENSE_AND_OFFICIAL_APP_SECURITY.md).
-
-## Virtual network participation units
-
-The approved design direction uses virtual participation accounting. Existing source modules retain the historical VFH/VFD engineering names; V-SHA256 is the proposed app-side scheduler as protocol-accounted participation units. They are intended to inform verifiable block-proposer eligibility and network-node participation assessment. They are virtual accounting units, not physical proof-of-work hashes, do not create extra blocks, and do not grant BFT voting power. Their formulas and numeric parameters remain unset; see [VIRTUAL_POF_UNITS_V1.md](docs/VIRTUAL_POF_UNITS_V1.md).
-
-
-## Virtual mining engine: V-SHA256
-
-The project direction introduces **V-SHA256 (Virtual SHA-256)** as a lightweight, app-side participation scheduler. It is not the SHA-256 cryptographic hash function, does not perform Bitcoin-style proof-of-work, and does not prove computational work. It may maintain virtual shares and adapt a participation threshold called virtual difficulty. Nodes must independently verify eligibility, replay protection, proposer selection, block validity, and BFT finality. V-SHA256 alone provides no consensus security and must never be described as replacing cryptographic hashing or BFT.
+See [LICENSE](LICENSE) for the repository's license terms.
