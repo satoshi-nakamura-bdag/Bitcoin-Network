@@ -8,16 +8,44 @@
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && !data.exists()",
           ".validate": "newData.hasChildren(['version', 'uid', 'epoch', 'sequence', 'identity_algorithm', 'public_key_der', 'signature', 'submitted_at_server', 'verification_status'])",
-          "version": { ".validate": "newData.isNumber() && newData.val() === 1" },
-          "uid": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-          "epoch": { ".validate": "newData.isNumber() && newData.val() === $epoch * 1" },
-          "sequence": { ".validate": "newData.isNumber() && newData.val() > 0" },
-          "identity_algorithm": { ".validate": "newData.val() === 'ECDSA-secp256r1-SHA256'" },
-          "public_key_der": { ".validate": "newData.isString() && newData.val().length <= 4096" },
-          "signature": { ".validate": "newData.isString() && newData.val().length <= 1024" },
-          "submitted_at_server": { ".validate": "newData.isNumber()" },
-          "verification_status": { ".validate": "newData.val() === 'PENDING'" },
-          "$other": { ".validate": false }
+          "version": {
+            ".validate": "newData.isNumber() && newData.val() === 1"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "epoch": {
+            ".validate": "newData.isNumber() && newData.val() === $epoch * 1"
+          },
+          "sequence": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "identity_algorithm": {
+            ".validate": "newData.val() === 'ECDSA-secp256r1-SHA256'"
+          },
+          "public_key_der": {
+            ".validate": "newData.isString() && newData.val().length <= 4096"
+          },
+          "signature": {
+            ".validate": "newData.isString() && newData.val().length <= 1024"
+          },
+          "submitted_at_server": {
+            ".validate": "newData.isNumber()"
+          },
+          "verification_status": {
+            ".validate": "newData.val() === 'PENDING'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "presenceVerification": {
+      "$uid": {
+        "$epoch": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
         }
       }
     }
