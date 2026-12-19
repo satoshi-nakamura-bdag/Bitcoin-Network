@@ -41,8 +41,12 @@ object FirebaseTransport {
             return
         }
         val auth = FirebaseAuth.getInstance(app)
-        val send: (String) -> Unit = { uid ->
+        val send: (String) -> Unit = send@{ uid ->
             try {
+                if (uid.isBlank()) {
+                    callback(false, "Firebase authentication returned an empty user ID")
+                    return@send
+                }
                 val epoch = claim.optLong("epoch", -1L)
                 val sequence = claim.optLong("sequence", -1L)
                 if (epoch < 0L || sequence < 0L) {
