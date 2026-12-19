@@ -96,6 +96,14 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 12)
         }
         content.addView(status)
+        content.addView(Button(this).apply {
+            text = "Start participation service"
+            setOnClickListener { startParticipationService() }
+        })
+        content.addView(Button(this).apply {
+            text = "Stop participation service"
+            setOnClickListener { stopParticipationService() }
+        })
         passphrase = passwordField("Wallet passphrase (minimum 12 characters)")
         confirmation = passwordField("Confirm passphrase")
         content.addView(passphrase)
@@ -173,6 +181,26 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
         ))
         setContentView(root)
+    }
+
+    private fun startParticipationService() {
+        val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_START)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            status.text = "Participation service requested. Proofs are queued locally until a BTCN node connection is implemented."
+        } catch (error: Exception) {
+            status.text = "Unable to start participation service: " + (error.message ?: "unknown error")
+        }
+    }
+
+    private fun stopParticipationService() {
+        val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_STOP)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            status.text = "Participation service stop requested."
+        } catch (error: Exception) {
+            status.text = "Unable to stop participation service: " + (error.message ?: "unknown error")
+        }
     }
 
     private fun consume(edit: EditText): ByteArray {
