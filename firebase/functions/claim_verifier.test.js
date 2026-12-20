@@ -79,3 +79,54 @@ test("rejects malformed ML-DSA-65 public keys", async () => {
     /encoding/
   );
 });
+
+
+test("rejects future epochs", async () => {
+  const future = epoch + 1;
+  const claim = await makeClaim("firebase-user-1", future);
+  await assert.rejects(
+    verifyClaim(claim.uid, String(future), claim, now),
+    /freshness/
+  );
+});
+
+test("rejects zero and non-integer sequence numbers", async () => {
+  const zero = await makeClaim();
+  zero.sequence = 0;
+  await assert.rejects(
+    verifyClaim(zero.uid, String(epoch), zero, now),
+    /sequence/
+  );
+  const fractional = await makeClaim();
+  fractional.sequence = 1.5;
+  await assert.rejects(
+    verifyClaim(fractional.uid, String(epoch), fractional, now),
+    /sequence/
+  );
+});
+
+test("rejects non-canonical base64 public keys", async () => {
+  const claim = await makeClaim();
+  claim.public_key = claim.public_key.replace(/=$/, "");
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /encoding/
+  );
+});
+
+test("rejects signatures with the wrong byte length", async () => {
+  const claim = await makeClaim();
+  claim.signature = Buffer.from([1, 2, 3]).toString("base64");
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /encoding/
+  );
+});
+
+test("fingerprint is stable for the same ML-DSA-65 public key", async () => {
+  const claim = await makeClaim();
+  const first = await verifyClaim(claim.uid, String(epoch), claim, now);
+  const second = await verifyClaim(claim.uid, String(epoch), claim, now);
+  assert.equal(first.public_key_fingerprint, second.public_key_fingerprint);
+  assert.match(first.public_key_fingerprint, /^[a-f0-9]{64}$/);
+});
