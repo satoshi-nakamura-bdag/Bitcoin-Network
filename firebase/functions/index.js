@@ -11,7 +11,7 @@ admin.initializeApp();
 exports.verifyPresenceClaim = onValueCreated(
   {
     ref: "/btcn/presenceClaims/{uid}/{epoch}",
-    region: "us-central1",
+    region: "europe-west1",
     retry: true
   },
   async (event) => {
@@ -23,7 +23,9 @@ exports.verifyPresenceClaim = onValueCreated(
 
     let verified;
     try {
-      verified = await verifyClaim(uid, epoch, claim, Date.parse(event.time));
+      const eventTime = Date.parse(event.time);
+      if (!Number.isFinite(eventTime)) throw new Error("Invalid event timestamp");
+      verified = await verifyClaim(uid, epoch, claim, eventTime);
     } catch (error) {
       await resultRef.transaction((current) => current === null ? {
         version: 1,
@@ -35,6 +37,12 @@ exports.verifyPresenceClaim = onValueCreated(
       return;
     }
     {
+      const identityRef = admin.database().ref("btcn/identityBindings/" + verified.public_key_fingerprint);
+      const binding = await identityRef.transaction((current) => current === null ? { uid } : undefined, undefined, false);
+      if (binding.snapshot.val()?.uid !== uid) {
+        verified.admission_status = "REJECTED";
+        verified.reason_code = "IDENTITY_ALREADY_BOUND";
+      }
       const transaction = await resultRef.transaction((current) => {
         if (current !== null) return;
         return verified;
@@ -44,7 +52,7 @@ exports.verifyPresenceClaim = onValueCreated(
         logger.info("BTCN presence claim already processed", { uid, epoch });
         return;
       }
-      logger.info("BTCN presence signature verified; node admission remains pending", {
+      logger.info("BTCN presence verification recorded", {
         uid,
         epoch,
         sequence: verified.sequence
