@@ -156,7 +156,7 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(8))
         }
         root.addView(label("Bitcoin Network", 26f, gold))
-        connectionView = label("Checking Firebase connection", 13f, muted)
+        connectionView = label("Network Waiting", 13f, muted)
         root.addView(connectionView)
         status = label("", 13f, muted)
         root.addView(status)
@@ -317,7 +317,7 @@ class MainActivity : Activity() {
         val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_START)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            status.text = "Participation service requested. Check Firebase connection separately."
+            status.text = "Participation service requested. Check network status."
         } catch (error: Exception) {
             status.text = "Unable to start participation service: " + (error.message ?: "unknown error")
         }
