@@ -158,8 +158,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(12))
         }
         val coin = TextView(this).apply {
-            text = "₿"
-            textSize = 25f
+            text = "BC"
+            textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(0xff2b210c.toInt())
             typeface = android.graphics.Typeface.DEFAULT_BOLD
