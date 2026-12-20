@@ -203,6 +203,28 @@ class MainActivity : Activity() {
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         pqWallet.addView(privateKey)
+        action(pqWallet, "Reveal private key for offline backup") {
+            if (privateKey.text.isEmpty()) {
+                status.text = "Generate or enter a private key first."
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("Private key backup")
+                    .setMessage("Anyone with this key controls the wallet. Save it offline. Never send it to a server.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reveal") { _, _ ->
+                        val backup = TextView(this).apply {
+                            text = privateKey.text.toString()
+                            setTextIsSelectable(true)
+                            setPadding(dp(16), dp(12), dp(16), dp(12))
+                        }
+                        val scroll = ScrollView(this).apply { addView(backup) }
+                        val dialog = AlertDialog.Builder(this).setTitle("ML-DSA-65 private key")
+                            .setView(scroll).setPositiveButton("Close", null).create()
+                        dialog.setOnDismissListener { backup.text = "" }
+                        dialog.show()
+                    }.show()
+            }
+        }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         action(pqWallet, "Generate Private Key 🔑") {
             val keys = ParticipationService().generateIndependentWalletKey()
