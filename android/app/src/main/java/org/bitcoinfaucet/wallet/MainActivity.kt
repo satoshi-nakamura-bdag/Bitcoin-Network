@@ -71,7 +71,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         stopConnectionObserver = FirebaseTransport.observeConnection(this) { connected, detail ->
-            connectionView.text = detail
+            connectionView.text = if (connected) "●  Network Connected" else "●  Network Waiting"
             connectionView.setTextColor(if (connected) 0xff69db9c.toInt() else 0xffff8585.toInt())
         }
     }
@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     }
 
     private val gold = 0xffe8b94f.toInt()
-    private val dark = 0xff101216.toInt()
+    private val dark = 0xff100f1d.toInt()
     private val muted = 0xffb5bac4.toInt()
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun panelColor(color: Int, radius: Int = 20) =
@@ -128,7 +128,7 @@ class MainActivity : Activity() {
             text = name
             isAllCaps = false
             setTextColor(dark)
-            background = panelColor(gold, 14)
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xffffdf8b.toInt(), 0xffd5a642.toInt())).apply { cornerRadius = dp(16).toFloat() }
             setOnClickListener { run() }
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
     }
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
     private fun section(parent: LinearLayout, title: String): LinearLayout {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = panelColor(0xff20242b.toInt())
+            background = panelColor(0xff1b1930.toInt()).apply { setStroke(dp(1), 0xff49415e.toInt()) }
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
         parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
@@ -150,12 +150,39 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(dark)
-            setPadding(dp(16), dp(12), dp(16), dp(8))
+            setPadding(dp(14), dp(10), dp(14), dp(8))
         }
-        root.addView(label("Bitcoin Network", 26f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD) })
-        connectionView = label("Network Waiting", 13f, muted).apply { background = panelColor(0xff20242b.toInt(), 12); setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        root.addView(connectionView)
-        status = label("", 13f, muted)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        val coin = TextView(this).apply {
+            text = "₿"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(0xff2b210c.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xffffe8a6.toInt(), 0xffb9872c.toInt())
+            ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(dp(2), 0xfff4d37c.toInt()) }
+        }
+        header.addView(coin, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        brand.addView(label("BTCN", 25f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD); letterSpacing = 0.12f })
+        brand.addView(label("BITCOIN NETWORK", 10f, muted).apply { letterSpacing = 0.16f })
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        connectionView = label("●  Network Waiting", 12f, muted).apply {
+            background = panelColor(0xff211f34.toInt(), 18).apply { setStroke(dp(1), 0xff49415e.toInt()) }
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        header.addView(connectionView)
+        root.addView(header)
+        status = label("", 13f, muted).apply {
+            background = panelColor(0xff1b1930.toInt(), 12)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+        }
         root.addView(status)
 
         val pages = android.widget.FrameLayout(this)
@@ -176,22 +203,47 @@ class MainActivity : Activity() {
         }
 
         val home = page()
-        val overview = section(home, "BTCN")
-        overview.addView(label("Total balance", 15f, muted))
-        val balanceView = label("— BTCN", 32f)
+        val overview = section(home, "Your BTCN wallet")
+        overview.addView(label("TOTAL BALANCE", 11f, muted).apply { letterSpacing = 0.12f })
+        val balanceView = label("— BTCN", 34f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD) }
         overview.addView(balanceView)
-        val homeAddress = label("Open your wallet to view its address.", 14f, muted).apply { setTextIsSelectable(true) }
+        val homeAddress = label("Open your wallet to display your btcn1 address.", 13f, muted).apply { setTextIsSelectable(true) }
         overview.addView(homeAddress)
-        overview.addView(label("Ledger balance is not yet connected.", 14f, muted))
-        section(home, "Network").addView(label("Development network • No Mainnet funds", 15f, muted))
-        section(home, "Security").addView(label("ML-DSA-65 participation identity", 16f))
+        overview.addView(label("Balance will appear after the verified ledger is online.", 12f, muted))
+        val networkPanel = section(home, "Network status")
+        networkPanel.addView(label("Automatic network connection", 16f))
+        networkPanel.addView(label("Bitcoin Network Testnet • No Mainnet funds", 13f, muted))
+        val securityPanel = section(home, "Post-quantum security")
+        securityPanel.addView(label("ML-DSA-65 wallet signatures", 16f))
+        securityPanel.addView(label("Private keys are generated locally and are never uploaded.", 13f, muted))
+        val quick = section(home, "Getting started")
+        quick.addView(label("1. Generate your ML-DSA-65 private key.\n2. Back it up offline.\n3. Open your wallet to derive your btcn1 address.", 14f, muted))
 
         val mining = page()
-        val participation = section(mining, "Participation")
-        participation.addView(label("Signed device claims", 22f))
-        participation.addView(label("Rewards are unavailable until ledger admission is implemented.", 14f, muted))
+        val miningHero = section(mining, "⛏  BTCN Miner")
+        miningHero.addView(label("Phone participation", 22f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD) })
+        miningHero.addView(label("Your phone proves its presence through signed ML-DSA-65 heartbeats. No mining hardware is required.", 14f, muted))
+        val miningStats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun statCell(value: String, caption: String): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = panelColor(0xff141326.toInt(), 14).apply { setStroke(dp(1), 0xff49415e.toInt()) }
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+                addView(label(value, 19f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER })
+                addView(label(caption, 11f, muted).apply { gravity = Gravity.CENTER })
+            }
+        }
+        miningStats.addView(statCell("—", "Epoch"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        miningStats.addView(statCell("—", "Miners present"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        miningStats.addView(statCell("—", "Your reward"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
+        miningHero.addView(miningStats)
+        val participation = section(mining, "Participation status")
+        participation.addView(label("Awaiting verified node admission", 17f, gold))
+        participation.addView(label("The app can submit signed presence claims. Mining rewards, live miner counts and the 50 BTCN / 10-minute distribution remain disabled until consensus and the public ledger are implemented and audited.", 13f, muted))
         action(participation, "Start participation") { startParticipationService() }
         action(participation, "Stop participation") { stopParticipationService() }
+        section(mining, "Fair distribution").addView(label("Planned emission: 50 BTCN per 10-minute epoch, shared equally among verified eligible participants. No rewards are currently issued.", 13f, muted))
 
         val wallet = page()
         val pqWallet = section(wallet, "ML-DSA-65 Wallet")
@@ -303,8 +355,8 @@ class MainActivity : Activity() {
             }
             tabs.forEachIndexed { i, tab -> tab.apply { setTextColor(if (i == index) gold else muted); background = panelColor(if (i == index) 0xff303039.toInt() else dark, 12) } }
         }
-        listOf("Home", "Mining", "Wallet", "Settings").forEachIndexed { index, name ->
-            val tab = label(listOf("⌂", "⛏", "▣", "⚙")[index] + "\n" + name, 14f).apply {
+        listOf("Home", "Miner", "Wallet", "Settings").forEachIndexed { index, name ->
+            val tab = label(listOf("⌂", "⛏", "◉", "⚙")[index] + "\n" + name, 12f).apply {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
