@@ -34,18 +34,48 @@ object FirebaseTransport {
             callback(false, "Firebase configuration missing or invalid")
             return {}
         }
+        val auth = FirebaseAuth.getInstance(app)
         val ref = FirebaseDatabase.getInstance(app).getReference(".info/connected")
-        val listener = object : com.google.firebase.database.ValueEventListener {
-            override fun onDataChange(snapshot: com.google.firebase.database.DataSnapshot) {
-                val connected = snapshot.getValue(Boolean::class.java) == true
-                callback(connected, if (connected) "Firebase transport connected" else "Firebase transport disconnected")
-            }
-            override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
-                callback(false, "Firebase connection check failed")
+        var active = true
+        var connected = false
+        var signingIn = false
+        fun publish() {
+            if (!active) return
+            val ready = connected && auth.currentUser != null
+            callback(ready, when {
+                ready -> "Firebase authenticated and connected"
+                connected -> "Firebase authentication pending"
+                else -> "Firebase transport disconnected"
+            })
+            if (connected && auth.currentUser == null && !signingIn) {
+                signingIn = true
+                auth.signInAnonymously().addOnCompleteListener { task ->
+                    signingIn = false
+                    if (active) {
+                        if (task.isSuccessful) publish()
+                        else callback(false, "Firebase authentication failed")
+                    }
+                }
             }
         }
+        val authListener = FirebaseAuth.AuthStateListener { publish() }
+        val listener = object : com.google.firebase.database.ValueEventListener {
+            override fun onDataChange(snapshot: com.google.firebase.database.DataSnapshot) {
+                connected = snapshot.getValue(Boolean::class.java) == true
+                publish()
+            }
+            override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
+                connected = false
+                if (active) callback(false, "Firebase connection check failed")
+            }
+        }
+        auth.addAuthStateListener(authListener)
         ref.addValueEventListener(listener)
-        return { ref.removeEventListener(listener) }
+        return {
+            active = false
+            auth.removeAuthStateListener(authListener)
+            ref.removeEventListener(listener)
+        }
     }
 
     fun submitClaim(context: Context, claim: JSONObject, callback: (Boolean, String) -> Unit) {
