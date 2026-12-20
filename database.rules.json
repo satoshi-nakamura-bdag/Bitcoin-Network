@@ -16,7 +16,7 @@
               ".validate": "newData.isString() && newData.val() === auth.uid"
             },
             "epoch": {
-              ".validate": "newData.isNumber() && newData.val() === $epoch * 1"
+              ".validate": "newData.isNumber() && (newData.val() + '') === $epoch"
             },
             "sequence": {
               ".validate": "newData.isNumber() && newData.val() > 0"
