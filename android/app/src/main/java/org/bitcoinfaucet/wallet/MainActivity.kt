@@ -33,6 +33,23 @@ class MainActivity : Activity() {
     private external fun nativeImportWif(wif: String, path: String, passphrase: ByteArray, wifVersion: Int, addressVersion: Int): String?
     private external fun nativeExportWif(path: String, passphrase: ByteArray, version: Int): String?
 
+    private lateinit var connectionView: TextView
+    private var stopConnectionObserver: (() -> Unit)? = null
+
+    override fun onStart() {
+        super.onStart()
+        stopConnectionObserver = FirebaseTransport.observeConnection(this) { connected, detail ->
+            connectionView.text = detail
+            connectionView.setTextColor(if (connected) 0xff137333.toInt() else 0xffb3261e.toInt())
+        }
+    }
+
+    override fun onStop() {
+        stopConnectionObserver?.invoke()
+        stopConnectionObserver = null
+        super.onStop()
+    }
+
     private lateinit var status: TextView
     private lateinit var addressView: TextView
     private lateinit var passphrase: EditText
@@ -91,6 +108,12 @@ class MainActivity : Activity() {
             textSize = 14f
             setPadding(0, 12, 0, 18)
         })
+        connectionView = TextView(this).apply {
+            text = "Checking Firebase connection"
+            textSize = 16f
+            setPadding(0, 8, 0, 8)
+        }
+        content.addView(connectionView)
         status = TextView(this).apply {
             textSize = 14f
             setPadding(0, 8, 0, 12)
@@ -187,7 +210,7 @@ class MainActivity : Activity() {
         val intent = Intent(this, ParticipationService::class.java).setAction(ParticipationService.ACTION_START)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            status.text = "BTCN participation service requested. Claims are sent through the configured BTCN Firebase project."
+            status.text = "Participation service requested. Check Firebase connection separately."
         } catch (error: Exception) {
             status.text = "Unable to start participation service: " + (error.message ?: "unknown error")
         }
