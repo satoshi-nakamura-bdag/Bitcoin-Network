@@ -21,8 +21,20 @@ exports.verifyPresenceClaim = onValueCreated(
       "btcn/presenceVerification/" + uid + "/" + epoch
     );
 
+    let verified;
     try {
-      const verified = await verifyClaim(uid, epoch, claim);
+      verified = await verifyClaim(uid, epoch, claim, Date.parse(event.time));
+    } catch (error) {
+      await resultRef.transaction((current) => current === null ? {
+        version: 1,
+        admission_status: "REJECTED",
+        reward_status: "NOT_ELIGIBLE",
+        reason_code: String(error.message || "CLAIM_REJECTED").slice(0, 160),
+        verified_at: Date.now()
+      } : undefined, undefined, false);
+      return;
+    }
+    {
       const transaction = await resultRef.transaction((current) => {
         if (current !== null) return;
         return verified;
@@ -36,19 +48,6 @@ exports.verifyPresenceClaim = onValueCreated(
         uid,
         epoch,
         sequence: verified.sequence
-      });
-    } catch (error) {
-      await resultRef.set({
-        version: 1,
-        admission_status: "REJECTED",
-        reward_status: "NOT_ELIGIBLE",
-        reason_code: String(error.message || "CLAIM_REJECTED").slice(0, 160),
-        verified_at: Date.now()
-      });
-      logger.warn("BTCN presence claim rejected", {
-        uid,
-        epoch,
-        reason: String(error.message || error)
       });
     }
   }
