@@ -64,6 +64,7 @@ class MainActivity : Activity() {
         return hrp + "1" + (data + (0..5).map { (chk ushr (5 * (5 - it))) and 31 }).map { alphabet[it] }.joinToString("")
     }
 
+    private var showHome: () -> Unit = {}
     private lateinit var connectionView: TextView
     private var stopConnectionObserver: (() -> Unit)? = null
 
@@ -177,7 +178,10 @@ class MainActivity : Activity() {
         val home = page()
         val overview = section(home, "BTCN")
         overview.addView(label("Total balance", 15f, muted))
-        overview.addView(label("Unavailable", 32f))
+        val balanceView = label("— BTCN", 32f)
+        overview.addView(balanceView)
+        val homeAddress = label("Open your wallet to view its address.", 14f, muted).apply { setTextIsSelectable(true) }
+        overview.addView(homeAddress)
         overview.addView(label("Ledger balance is not yet connected.", 14f, muted))
         section(home, "Network").addView(label("Development network • No Mainnet funds", 15f, muted))
         section(home, "Security").addView(label("ML-DSA-65 participation identity", 16f))
@@ -249,14 +253,18 @@ class MainActivity : Activity() {
                     signature.fill(0)
                     val publicKey = nativeWalletPublicKey(key)
                         ?: throw IllegalArgumentException("Invalid ML-DSA key")
-                    pqAddressView.text = pqAddress(publicKey)
-                    "Development address restored. Ledger admission is not implemented."
+                    val address = pqAddress(publicKey)
+                    pqAddressView.text = address
+                    homeAddress.text = address
+                    balanceView.text = "— BTCN"
+                    showHome()
+                    "Wallet address opened. Ledger balance unavailable."
                 } else "Invalid ML-DSA-65 private key."
             } catch (_: Exception) {
                 status.text = "Invalid private key encoding."
             } finally {
                 key?.fill(0)
-                privateKey.text.clear()
+                if (pqAddressView.text.isNotEmpty()) privateKey.text.clear()
             }
         }
         val settings = page()
@@ -305,6 +313,7 @@ class MainActivity : Activity() {
             tabs.add(tab)
             navigation.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
         }
+        showHome = { select(0) }
         select(0)
         setContentView(root)
     }
