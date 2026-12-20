@@ -77,132 +77,140 @@ class MainActivity : Activity() {
         isSingleLine = true
     }
 
+    private val gold = 0xffe8b94f.toInt()
+    private val dark = 0xff101216.toInt()
+    private val muted = 0xffb5bac4.toInt()
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun panelColor(color: Int, radius: Int = 20) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun label(value: String, size: Float = 16f, color: Int = -1) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            setPadding(0, dp(5), 0, dp(5))
+        }
+
+    private fun action(parent: LinearLayout, name: String, run: () -> Unit) {
+        parent.addView(Button(this).apply {
+            text = name
+            isAllCaps = false
+            setTextColor(dark)
+            background = panelColor(gold, 14)
+            setOnClickListener { run() }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+    }
+
+    private fun section(parent: LinearLayout, title: String): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panelColor(0xff20242b.toInt())
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+        parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        panel.addView(label(title, 19f, gold))
+        return panel
+    }
+
     private fun buildScreen() {
+        window.statusBarColor = dark
+        window.navigationBarColor = dark
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 28, 28, 28)
+            setBackgroundColor(dark)
+            setPadding(dp(16), dp(12), dp(16), dp(8))
         }
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        content.addView(TextView(this).apply {
-            text = "BITCOIN NETWORK"
-            textSize = 13f
-            letterSpacing = 0.18f
-        })
-        content.addView(TextView(this).apply {
-            text = "Bitcoin Network Wallet"
-            textSize = 30f
-            setPadding(0, 8, 0, 16)
-        })
-        content.addView(TextView(this).apply {
-            text = "Experimental Bitcoin Network wallet"
-            textSize = 16f
-        })
-        content.addView(TextView(this).apply {
-            text = "IMPORTANT: BTC Mainnet is not launched and its official address and WIF version bytes have not been approved. This build uses address version 0x42 for local development only. Do not send funds to this address."
-            textSize = 14f
-            setPadding(0, 12, 0, 18)
-        })
-        connectionView = TextView(this).apply {
-            text = "Checking Firebase connection"
-            textSize = 16f
-            setPadding(0, 8, 0, 8)
-        }
-        content.addView(connectionView)
-        status = TextView(this).apply {
-            textSize = 14f
-            setPadding(0, 8, 0, 12)
-        }
-        content.addView(status)
-        content.addView(Button(this).apply {
-            text = "Start participation service"
-            setOnClickListener { startParticipationService() }
-        })
-        content.addView(Button(this).apply {
-            text = "Stop participation service"
-            setOnClickListener { stopParticipationService() }
-        })
-        passphrase = passwordField("Wallet passphrase (minimum 12 characters)")
-        confirmation = passwordField("Confirm passphrase")
-        content.addView(passphrase)
-        content.addView(confirmation)
-        content.addView(Button(this).apply {
-            text = "Create encrypted wallet"
-            setOnClickListener { createWallet() }
-        })
-        content.addView(Button(this).apply {
-            text = "Unlock wallet"
-            setOnClickListener { unlockWallet() }
-        })
-        wifInput = EditText(this).apply {
-            hint = "Development WIF import"
-            inputType = InputType.TYPE_CLASS_TEXT
-            isSingleLine = true
-        }
-        content.addView(wifInput)
-        content.addView(Button(this).apply {
-            text = "Import development WIF"
-            setOnClickListener { importWif() }
-        })
-        content.addView(Button(this).apply {
-            text = "Export WIF (private key)"
-            setOnClickListener { exportWif() }
-        })
-        content.addView(Button(this).apply {
-            text = "Export encrypted wallet backup"
-            setOnClickListener { exportBackup() }
-        })
-        content.addView(Button(this).apply {
-            text = "Import encrypted wallet backup"
-            setOnClickListener { importBackup() }
-        })
+        root.addView(label("Bitcoin Network", 26f, gold))
+        connectionView = label("Checking Firebase connection", 13f, muted)
+        root.addView(connectionView)
+        status = label("", 13f, muted)
+        root.addView(status)
 
-        addressView = TextView(this).apply {
-            textSize = 14f
-            setTextIsSelectable(true)
-            setPadding(0, 14, 0, 8)
-        }
-        content.addView(addressView)
-        content.addView(Button(this).apply {
-            text = "Copy development address"
-            setOnClickListener {
-                val value = addressView.text.toString()
-                if (value.isNotBlank()) {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("BTC development address", value))
-                    status.text = "Development address copied. It cannot receive Mainnet BTC."
-                }
+        val pages = android.widget.FrameLayout(this)
+        root.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
+        val navigation = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(navigation, LinearLayout.LayoutParams(-1, dp(60)))
+        val screens = mutableListOf<ScrollView>()
+        fun page(): LinearLayout {
+            val scroll = ScrollView(this).apply { isFillViewport = true }
+            val body = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
             }
-        })
+            scroll.addView(body)
+            pages.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
+            screens.add(scroll)
+            return body
+        }
 
-        content.addView(TextView(this).apply {
-            text = "Change wallet passphrase"
-            textSize = 18f
-            setPadding(0, 24, 0, 6)
-        })
+        val home = page()
+        val overview = section(home, "BTCN")
+        overview.addView(label("Total balance", 15f, muted))
+        overview.addView(label("Unavailable", 32f))
+        overview.addView(label("Ledger balance is not yet connected.", 14f, muted))
+        section(home, "Network").addView(label("Development network • No Mainnet funds", 15f, muted))
+        section(home, "Security").addView(label("ML-DSA-65 participation identity", 16f))
+
+        val mining = page()
+        val participation = section(mining, "Participation")
+        participation.addView(label("Signed device claims", 22f))
+        participation.addView(label("Rewards are unavailable until ledger admission is implemented.", 14f, muted))
+        action(participation, "Start participation") { startParticipationService() }
+        action(participation, "Stop participation") { stopParticipationService() }
+
+        val wallet = page()
+        section(wallet, "Wallet").addView(label("ML-DSA-65 transaction wallet is not yet available. Do not deposit funds.", 16f))
+        val legacy = section(wallet, "Development wallet recovery")
+        legacy.addView(label("Legacy keys only. Not a BTCN Mainnet wallet.", 14f, muted))
+        passphrase = passwordField("Wallet passphrase")
+        confirmation = passwordField("Confirm passphrase")
+        wifInput = passwordField("Legacy WIF")
+        for (field in listOf(passphrase, confirmation, wifInput)) {
+            field.setTextColor(-1)
+            field.setHintTextColor(muted)
+            legacy.addView(field)
+        }
+        action(legacy, "Unlock legacy wallet") { unlockWallet() }
+        action(legacy, "Export encrypted backup") { exportBackup() }
+        action(legacy, "Import encrypted backup") { importBackup() }
+        action(legacy, "Export legacy private key") { exportWif() }
+        addressView = label("", 14f).apply { setTextIsSelectable(true) }
+        legacy.addView(addressView)
+
+        val settings = page()
+        val security = section(settings, "Security")
         oldPassphrase = passwordField("Current passphrase")
-        newPassphrase = passwordField("New passphrase (minimum 12 characters)")
-        content.addView(oldPassphrase)
-        content.addView(newPassphrase)
-        content.addView(Button(this).apply {
-            text = "Change passphrase"
-            setOnClickListener { changePassphrase() }
-        })
+        newPassphrase = passwordField("New passphrase")
+        for (field in listOf(oldPassphrase, newPassphrase)) {
+            field.setTextColor(-1)
+            field.setHintTextColor(muted)
+            security.addView(field)
+        }
+        action(security, "Change legacy passphrase") { changePassphrase() }
+        section(settings, "About").addView(label("Bitcoin Network • Development build", 15f, muted))
 
-        content.addView(TextView(this).apply {
-            text = "Security and current limitations\n• The private key is generated locally and stored in an encrypted app-private file.\n• Android cloud backup is disabled. Export the encrypted backup and keep it and the passphrase separately.\n• WIF import/export uses development prefix 0x42 only; it is not an official BTC WIF prefix. Never share WIF. No recovery phrase is used.\n• This version does not connect to a BTC node and has no balance, send, receive, or transaction history functions.\n• Do not use this development build to store funds."
-            textSize = 13f
-            setPadding(0, 24, 0, 24)
-        })
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
-        ))
+        val tabs = mutableListOf<TextView>()
+        fun select(index: Int) {
+            screens.forEachIndexed { i, screen ->
+                screen.visibility = if (i == index) android.view.View.VISIBLE else android.view.View.GONE
+            }
+            tabs.forEachIndexed { i, tab -> tab.setTextColor(if (i == index) gold else muted) }
+        }
+        listOf("Home", "Mining", "Wallet", "Settings").forEachIndexed { index, name ->
+            val tab = label(name, 14f).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { select(index) }
+            }
+            tabs.add(tab)
+            navigation.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        select(0)
         setContentView(root)
     }
 
