@@ -33,6 +33,37 @@ class MainActivity : Activity() {
     private external fun nativeImportWif(wif: String, path: String, passphrase: ByteArray, wifVersion: Int, addressVersion: Int): String?
     private external fun nativeExportWif(path: String, passphrase: ByteArray, version: Int): String?
 
+    private external fun nativeWalletPublicKey(encoded: ByteArray): ByteArray?
+
+    // Development address format: Bech32m, version 1, SHA-256 of raw ML-DSA-65 public key.
+    private fun pqAddress(publicKey: ByteArray): String {
+        require(publicKey.size == 1952)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(publicKey)
+        val data = mutableListOf(1)
+        var acc = 0
+        var bits = 0
+        for (b in digest) {
+            acc = ((acc shl 8) or (b.toInt() and 255)) and 4095
+            bits += 8
+            while (bits >= 5) {
+                bits -= 5
+                data.add((acc shr bits) and 31)
+            }
+        }
+        if (bits > 0) data.add((acc shl (5 - bits)) and 31)
+        val hrp = "btcn"
+        var chk = 1
+        val generators = intArrayOf(0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)
+        for (v in hrp.map { it.code shr 5 } + listOf(0) + hrp.map { it.code and 31 } + data + List(6) { 0 }) {
+            val top = chk ushr 25
+            chk = ((chk and 0x1ffffff) shl 5) xor v
+            for (i in 0..4) if (((top ushr i) and 1) != 0) chk = chk xor generators[i]
+        }
+        chk = chk xor 0x2bc830a3
+        val alphabet = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+        return hrp + "1" + (data + (0..5).map { (chk ushr (5 * (5 - it))) and 31 }).map { alphabet[it] }.joinToString("")
+    }
+
     private lateinit var connectionView: TextView
     private var stopConnectionObserver: (() -> Unit)? = null
 
@@ -187,7 +218,10 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val pqAddressView = label("", 14f).apply { setTextIsSelectable(true) }
+        pqWallet.addView(pqAddressView)
         action(pqWallet, "Open Wallet") {
+            pqAddressView.text = ""
             var key: ByteArray? = null
             try {
                 key = android.util.Base64.decode(privateKey.text.toString(), android.util.Base64.NO_WRAP)
@@ -195,7 +229,10 @@ class MainActivity : Activity() {
                 val signature = ParticipationService().signWalletChallenge(key, challenge)
                 status.text = if (signature != null && signature.size == 3309) {
                     signature.fill(0)
-                    "Local signing succeeded. Ledger wallet admission is not implemented."
+                    val publicKey = nativeWalletPublicKey(key)
+                        ?: throw IllegalArgumentException("Invalid ML-DSA key")
+                    pqAddressView.text = pqAddress(publicKey)
+                    "Development address restored. Ledger admission is not implemented."
                 } else "Invalid ML-DSA-65 private key."
             } catch (_: Exception) {
                 status.text = "Invalid private key encoding."
