@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.bitcoinfaucet.wallet"
+        applicationId = "org.bitcoinnetwork.wallet"
         buildConfigField("String", "FIREBASE_API_KEY", "\"${providers.gradleProperty("btcnFirebaseApiKey").orElse("").get()}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${providers.gradleProperty("btcnFirebaseAppId").orElse("").get()}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("btcnFirebaseProjectId").orElse("").get()}\"")
