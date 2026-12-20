@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         super.onStart()
         stopConnectionObserver = FirebaseTransport.observeConnection(this) { connected, detail ->
             connectionView.text = detail
-            connectionView.setTextColor(if (connected) 0xff137333.toInt() else 0xffb3261e.toInt())
+            connectionView.setTextColor(if (connected) 0xff69db9c.toInt() else 0xffff8585.toInt())
         }
     }
 
@@ -95,11 +95,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
-        status.text = if (walletFile.exists()) {
-            "An encrypted local wallet exists on this device. Unlock it to view its address."
-        } else {
-            "No local wallet exists yet. Create one to generate a new private key on this device."
-        }
+        status.text = "Welcome to Bitcoin Network."
     }
 
     private fun passwordField(hintText: String): EditText = EditText(this).apply {
@@ -155,8 +151,8 @@ class MainActivity : Activity() {
             setBackgroundColor(dark)
             setPadding(dp(16), dp(12), dp(16), dp(8))
         }
-        root.addView(label("Bitcoin Network", 26f, gold))
-        connectionView = label("Network Waiting", 13f, muted)
+        root.addView(label("Bitcoin Network", 26f, gold).apply { setTypeface(null, android.graphics.Typeface.BOLD) })
+        connectionView = label("Network Waiting", 13f, muted).apply { background = panelColor(0xff20242b.toInt(), 12); setPadding(dp(12), dp(8), dp(12), dp(8)) }
         root.addView(connectionView)
         status = label("", 13f, muted)
         root.addView(status)
@@ -263,7 +259,8 @@ class MainActivity : Activity() {
                 privateKey.text.clear()
             }
         }
-        val legacy = section(wallet, "Development wallet recovery")
+        val settings = page()
+        val legacy = section(settings, "Development wallet recovery")
         legacy.addView(label("Legacy keys only. Not a BTCN Mainnet wallet.", 14f, muted))
         passphrase = passwordField("Wallet passphrase")
         confirmation = passwordField("Confirm passphrase")
@@ -280,7 +277,6 @@ class MainActivity : Activity() {
         addressView = label("", 14f).apply { setTextIsSelectable(true) }
         legacy.addView(addressView)
 
-        val settings = page()
         val security = section(settings, "Security")
         oldPassphrase = passwordField("Current passphrase")
         newPassphrase = passwordField("New passphrase")
@@ -297,10 +293,10 @@ class MainActivity : Activity() {
             screens.forEachIndexed { i, screen ->
                 screen.visibility = if (i == index) android.view.View.VISIBLE else android.view.View.GONE
             }
-            tabs.forEachIndexed { i, tab -> tab.setTextColor(if (i == index) gold else muted) }
+            tabs.forEachIndexed { i, tab -> tab.apply { setTextColor(if (i == index) gold else muted); background = panelColor(if (i == index) 0xff303039.toInt() else dark, 12) } }
         }
         listOf("Home", "Mining", "Wallet", "Settings").forEachIndexed { index, name ->
-            val tab = label(name, 14f).apply {
+            val tab = label(listOf("⌂", "⛏", "▣", "⚙")[index] + "\n" + name, 14f).apply {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
