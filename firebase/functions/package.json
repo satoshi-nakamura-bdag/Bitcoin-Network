@@ -7,7 +7,7 @@
     "node": "22"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test claim_verifier.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",
