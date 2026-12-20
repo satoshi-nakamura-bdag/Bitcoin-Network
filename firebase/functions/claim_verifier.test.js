@@ -130,3 +130,57 @@ test("fingerprint is stable for the same ML-DSA-65 public key", async () => {
   assert.equal(first.public_key_fingerprint, second.public_key_fingerprint);
   assert.match(first.public_key_fingerprint, /^[a-f0-9]{64}$/);
 });
+
+test("rejects malformed Firebase UIDs before cryptographic verification", async () => {
+  const claim = await makeClaim();
+  await assert.rejects(
+    verifyClaim("invalid uid with spaces", String(epoch), claim, now),
+    /Firebase identity/
+  );
+});
+
+test("rejects a claim whose epoch differs from its database path", async () => {
+  const claim = await makeClaim();
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch + 1), claim, now),
+    /Invalid epoch/
+  );
+});
+
+test("rejects unsupported claim versions", async () => {
+  const claim = await makeClaim();
+  claim.version = 2;
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /mismatch/
+  );
+});
+
+test("rejects a public key changed after the signature was created", async () => {
+  const claim = await makeClaim();
+  const changed = Buffer.from(claim.public_key, "base64");
+  changed[0] ^= 1;
+  claim.public_key = changed.toString("base64");
+  await assert.rejects(
+    verifyClaim(claim.uid, String(epoch), claim, now),
+    /signature/
+  );
+});
+
+test("accepts the immediately previous epoch during the grace window", async () => {
+  const previous = epoch - 1;
+  const claim = await makeClaim("firebase-user-1", previous, 7);
+  const result = await verifyClaim(claim.uid, String(previous), claim, now);
+  assert.equal(result.signature_verified, true);
+  assert.equal(result.epoch, previous);
+});
+
+test("rejects claims older than the one-epoch grace window", async () => {
+  const tooOld = epoch - 2;
+  const claim = await makeClaim("firebase-user-1", tooOld, 8);
+  await assert.rejects(
+    verifyClaim(claim.uid, String(tooOld), claim, now),
+    /freshness/
+  );
+});
+
