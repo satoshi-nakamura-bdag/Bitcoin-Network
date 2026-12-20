@@ -28,6 +28,26 @@ object FirebaseTransport {
         return FirebaseApp.initializeApp(context, options, APP_NAME)
     }
 
+    fun observeConnection(context: Context, callback: (Boolean, String) -> Unit): () -> Unit {
+        val app = try { firebaseApp(context.applicationContext) } catch (_: Exception) { null }
+        if (app == null) {
+            callback(false, "Firebase configuration missing or invalid")
+            return {}
+        }
+        val ref = FirebaseDatabase.getInstance(app).getReference(".info/connected")
+        val listener = object : com.google.firebase.database.ValueEventListener {
+            override fun onDataChange(snapshot: com.google.firebase.database.DataSnapshot) {
+                val connected = snapshot.getValue(Boolean::class.java) == true
+                callback(connected, if (connected) "Firebase transport connected" else "Firebase transport disconnected")
+            }
+            override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
+                callback(false, "Firebase connection check failed")
+            }
+        }
+        ref.addValueEventListener(listener)
+        return { ref.removeEventListener(listener) }
+    }
+
     fun submitClaim(context: Context, claim: JSONObject, callback: (Boolean, String) -> Unit) {
         val app = try { firebaseApp(context.applicationContext) } catch (error: Exception) {
             callback(false, error.message ?: "Firebase initialization failed")
