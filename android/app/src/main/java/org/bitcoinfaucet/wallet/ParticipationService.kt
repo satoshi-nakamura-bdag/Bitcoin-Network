@@ -42,6 +42,11 @@ class ParticipationService : Service() {
     }
 
     private external fun nativeGenerateDeviceIdentity(): Array<ByteArray>?
+
+    internal fun generateIndependentWalletKey(): Array<ByteArray>? = nativeGenerateDeviceIdentity()
+
+    internal fun signWalletChallenge(privateKeyDer: ByteArray, challenge: ByteArray): ByteArray? =
+        nativeSignDeviceIdentity(privateKeyDer, challenge)
     private external fun nativeSignDeviceIdentity(privateKeyDer: ByteArray, message: ByteArray): ByteArray?
 
     private val handler = Handler(Looper.getMainLooper())
