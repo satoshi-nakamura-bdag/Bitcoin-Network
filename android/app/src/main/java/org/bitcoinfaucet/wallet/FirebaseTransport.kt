@@ -31,7 +31,7 @@ object FirebaseTransport {
     fun observeConnection(context: Context, callback: (Boolean, String) -> Unit): () -> Unit {
         val app = try { firebaseApp(context.applicationContext) } catch (_: Exception) { null }
         if (app == null) {
-            callback(false, "Firebase configuration missing or invalid")
+            callback(false, "Network configuration unavailable")
             return {}
         }
         val auth = FirebaseAuth.getInstance(app)
@@ -43,9 +43,9 @@ object FirebaseTransport {
             if (!active) return
             val ready = connected && auth.currentUser != null
             callback(ready, when {
-                ready -> "Firebase authenticated and connected"
-                connected -> "Firebase authentication pending"
-                else -> "Firebase transport disconnected"
+                ready -> "Network Connected"
+                connected -> "Network Waiting"
+                else -> "Network Waiting"
             })
             if (connected && auth.currentUser == null && !signingIn) {
                 signingIn = true
@@ -53,7 +53,7 @@ object FirebaseTransport {
                     signingIn = false
                     if (active) {
                         if (task.isSuccessful) publish()
-                        else callback(false, "Firebase authentication failed")
+                        else callback(false, "Network authentication failed")
                     }
                 }
             }
@@ -66,7 +66,7 @@ object FirebaseTransport {
             }
             override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
                 connected = false
-                if (active) callback(false, "Firebase connection check failed")
+                if (active) callback(false, "Network connection check failed")
             }
         }
         auth.addAuthStateListener(authListener)
@@ -80,18 +80,18 @@ object FirebaseTransport {
 
     fun submitClaim(context: Context, claim: JSONObject, callback: (Boolean, String) -> Unit) {
         val app = try { firebaseApp(context.applicationContext) } catch (error: Exception) {
-            callback(false, error.message ?: "Firebase initialization failed")
+            callback(false, "Network initialization failed")
             return
         }
         if (app == null) {
-            callback(false, "Firebase project configuration is missing from Gradle properties")
+            callback(false, "Network configuration unavailable")
             return
         }
         val auth = FirebaseAuth.getInstance(app)
         val send: (String) -> Unit = send@{ uid ->
             try {
                 if (uid.isBlank()) {
-                    callback(false, "Firebase authentication returned an empty user ID")
+                    callback(false, "Network authentication failed")
                     return@send
                 }
                 val epoch = claim.optLong("epoch", -1L)
@@ -114,10 +114,10 @@ object FirebaseTransport {
                         .child("btcn").child("presenceClaims").child(uid).child(epoch.toString())
                         .setValue(payload)
                         .addOnSuccessListener { callback(true, "BTCN claim delivered; awaiting verification") }
-                        .addOnFailureListener { error -> callback(false, error.message ?: "Firebase write failed") }
+                        .addOnFailureListener { error -> callback(false, "Network submission failed") }
                 }
             } catch (error: Exception) {
-                callback(false, error.message ?: "Firebase claim submission failed")
+                callback(false, "Participation submission failed")
             }
         }
         val current = auth.currentUser
@@ -126,7 +126,7 @@ object FirebaseTransport {
         } else {
             auth.signInAnonymously()
                 .addOnSuccessListener { result -> send(result.user?.uid ?: "") }
-                .addOnFailureListener { error -> callback(false, error.message ?: "Firebase anonymous authentication failed") }
+                .addOnFailureListener { error -> callback(false, "Network authentication failed") }
         }
     }
 }
