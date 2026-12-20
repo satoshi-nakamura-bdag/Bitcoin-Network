@@ -248,3 +248,34 @@ done:
     OPENSSL_cleanse(signature, sizeof(signature));
     return result;
 }
+
+JNIEXPORT jbyteArray JNICALL
+Java_org_bitcoinfaucet_wallet_MainActivity_nativeWalletPublicKey(
+    JNIEnv *env, jobject self, jbyteArray encoded) {
+    unsigned char der[BTCF_PQ_PRIVATE_KEY_DER_MAX];
+    unsigned char raw[1952];
+    const unsigned char *cursor = der;
+    size_t raw_size = sizeof(raw);
+    EVP_PKEY *key = NULL;
+    jbyteArray result = NULL;
+    jsize n;
+    (void)self;
+    if (encoded == NULL) return NULL;
+    n = (*env)->GetArrayLength(env, encoded);
+    if (n <= 0 || (size_t)n > sizeof(der)) return NULL;
+    (*env)->GetByteArrayRegion(env, encoded, 0, n, (jbyte *)der);
+    if ((*env)->ExceptionCheck(env)) goto done;
+    key = d2i_AutoPrivateKey(NULL, &cursor, (long)n);
+    if (key == NULL || cursor != der + n ||
+        !EVP_PKEY_is_a(key, "ML-DSA-65") ||
+        EVP_PKEY_get_raw_public_key(key, raw, &raw_size) != 1 ||
+        raw_size != sizeof(raw)) goto done;
+    result = (*env)->NewByteArray(env, (jsize)raw_size);
+    if (result != NULL)
+        (*env)->SetByteArrayRegion(env, result, 0, (jsize)raw_size, (const jbyte *)raw);
+done:
+    EVP_PKEY_free(key);
+    OPENSSL_cleanse(der, sizeof(der));
+    OPENSSL_cleanse(raw, sizeof(raw));
+    return result;
+}
