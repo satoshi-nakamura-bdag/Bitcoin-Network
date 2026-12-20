@@ -163,7 +163,47 @@ class MainActivity : Activity() {
         action(participation, "Stop participation") { stopParticipationService() }
 
         val wallet = page()
-        section(wallet, "Wallet").addView(label("ML-DSA-65 transaction wallet is not yet available. Do not deposit funds.", 16f))
+        val pqWallet = section(wallet, "ML-DSA-65 Wallet")
+        pqWallet.addView(label("Development keys only. Transactions are not enabled.", 14f, muted))
+        val privateKey = passwordField("Enter private key").apply {
+            setTextColor(-1)
+            setHintTextColor(muted)
+            isSaveEnabled = false
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        pqWallet.addView(privateKey)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        action(pqWallet, "Generate Private Key 🔑") {
+            val keys = ParticipationService().generateIndependentWalletKey()
+            if (keys == null || keys.size != 2 || keys[1].size != 1952) {
+                keys?.forEach { it.fill(0) }
+                status.text = "ML-DSA-65 key generation failed."
+            } else {
+                try {
+                    privateKey.setText(android.util.Base64.encodeToString(keys[0], android.util.Base64.NO_WRAP))
+                    status.text = "Private key generated locally. Save it securely offline."
+                } finally {
+                    keys.forEach { it.fill(0) }
+                }
+            }
+        }
+        action(pqWallet, "Open Wallet") {
+            var key: ByteArray? = null
+            try {
+                key = android.util.Base64.decode(privateKey.text.toString(), android.util.Base64.NO_WRAP)
+                val challenge = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                val signature = ParticipationService().signWalletChallenge(key, challenge)
+                status.text = if (signature != null && signature.size == 3309) {
+                    signature.fill(0)
+                    "Local signing succeeded. Ledger wallet admission is not implemented."
+                } else "Invalid ML-DSA-65 private key."
+            } catch (_: Exception) {
+                status.text = "Invalid private key encoding."
+            } finally {
+                key?.fill(0)
+                privateKey.text.clear()
+            }
+        }
         val legacy = section(wallet, "Development wallet recovery")
         legacy.addView(label("Legacy keys only. Not a BTCN Mainnet wallet.", 14f, muted))
         passphrase = passwordField("Wallet passphrase")
